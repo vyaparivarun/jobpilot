@@ -1,3 +1,4 @@
+import { exportJWK, generateKeyPair, SignJWT, createLocalJWKSet, type JWK } from "jose";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 
 export const SAMPLE_RESUME_LINES = [
@@ -26,4 +27,26 @@ export async function makePdf(lines = SAMPLE_RESUME_LINES, opts: { extra?: strin
 
 export function fileFrom(buf: Buffer, name = "resume.pdf", type = "application/pdf") {
   return new File([new Uint8Array(buf)], name, { type });
+}
+
+// ---- Fake Firebase issuer for tests ----
+let keyPair: Awaited<ReturnType<typeof generateKeyPair>> | null = null;
+export async function firebaseTestKeys() {
+  keyPair ??= await generateKeyPair("RS256");
+  const jwk: JWK = { ...(await exportJWK(keyPair.publicKey)), kid: "test-kid", alg: "RS256", use: "sig" };
+  return { jwks: createLocalJWKSet({ keys: [jwk] }), privateKey: keyPair.privateKey };
+}
+
+export async function firebaseToken(claims: Record<string, unknown> = {}, opts: { project?: string; uid?: string; authAgeSec?: number } = {}) {
+  const { privateKey } = await firebaseTestKeys();
+  const project = opts.project ?? process.env.FIREBASE_PROJECT_ID!;
+  const now = Math.floor(Date.now() / 1000);
+  return new SignJWT({ email: "varun@example.com", email_verified: true, name: "Test User", auth_time: now - (opts.authAgeSec ?? 5), firebase: { sign_in_provider: "google.com" }, ...claims })
+    .setProtectedHeader({ alg: "RS256", kid: "test-kid" })
+    .setIssuer(`https://securetoken.google.com/${project}`)
+    .setAudience(project)
+    .setSubject(opts.uid ?? "google-uid-varun")
+    .setIssuedAt(now - 5)
+    .setExpirationTime(now + 3600)
+    .sign(privateKey);
 }

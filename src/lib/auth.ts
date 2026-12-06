@@ -1,4 +1,3 @@
-import bcrypt from "bcryptjs";
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import { ObjectId } from "mongodb";
@@ -8,21 +7,6 @@ import { HttpError } from "./http";
 
 export const SESSION_COOKIE = "jp_session";
 const SESSION_TTL_SEC = 60 * 60 * 24 * 7;
-const BCRYPT_COST = 12;
-
-export async function hashPassword(pw: string) {
-  return bcrypt.hash(pw, BCRYPT_COST);
-}
-export async function verifyPassword(pw: string, hash: string) {
-  return bcrypt.compare(pw, hash);
-}
-
-// Used to keep login timing constant when the email does not exist.
-let dummyHash: Promise<string> | null = null;
-export async function burnPasswordCheck(pw: string) {
-  dummyHash ??= bcrypt.hash("jobpilot-timing-equaliser", BCRYPT_COST);
-  await bcrypt.compare(pw, await dummyHash).catch(() => false);
-}
 
 function secret() {
   return Buffer.from(env().SESSION_SECRET, "base64");

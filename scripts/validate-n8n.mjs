@@ -4,12 +4,13 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 
 const root = path.resolve(import.meta.dirname, "..");
-const file = path.join(root, "n8n/jobpilot-multi-agent.json");
-const before = readFileSync(file, "utf8");
+const FILES = ["jobpilot-multi-agent.json", "jobpilot-multi-agent.groq.json", "jobpilot-multi-agent.claude.json"];
+const before = FILES.map((f) => readFileSync(path.join(root, "n8n", f), "utf8"));
 execFileSync(process.execPath, [path.join(root, "scripts/build-n8n.mjs")], { stdio: "ignore" });
-const after = readFileSync(file, "utf8");
 const errors = [];
-if (before !== after) errors.push("n8n/jobpilot-multi-agent.json is stale: run `node scripts/build-n8n.mjs` and commit");
+for (const [i, f] of FILES.entries()) {
+const after = readFileSync(path.join(root, "n8n", f), "utf8");
+if (before[i] !== after) errors.push(`n8n/${f} is stale: run \`node scripts/build-n8n.mjs\` and commit`);
 
 const wf = JSON.parse(after);
 const names = new Set();
@@ -42,10 +43,12 @@ for (const a of agents) {
   if (!hasModel) errors.push(`agent ${a.name} has no language model`);
 }
 const secretsLeak = /sk-ant-|mongodb\+srv:\/\/[^<"]*:[^<"]*@|AIza[0-9A-Za-z_-]{20}/.test(after);
-if (secretsLeak) errors.push("workflow JSON appears to contain a secret");
+if (secretsLeak) errors.push(`${f} appears to contain a secret`);
+console.log(`${f}: ${wf.nodes.length} nodes, ${agents.length} agents`);
+}
 
 if (errors.length) {
   console.error("n8n workflow validation failed:\n- " + errors.join("\n- "));
   process.exit(1);
 }
-console.log(`n8n workflow OK: ${wf.nodes.length} nodes, ${agents.length} agents`);
+console.log("n8n workflows OK");

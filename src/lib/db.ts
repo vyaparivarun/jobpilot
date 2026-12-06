@@ -8,7 +8,7 @@ declare global {
 
 async function ensureIndexes(db: Db) {
   await Promise.all([
-    db.collection("users").createIndex({ emailIndex: 1 }, { unique: true }),
+    db.collection("users").createIndex({ uidIndex: 1 }, { unique: true }),
     db.collection("resumes").createIndex({ userId: 1 }, { unique: true }),
     db.collection("preferences").createIndex({ userId: 1 }, { unique: true }),
     db.collection("searches").createIndex({ userId: 1, createdAt: -1 }),

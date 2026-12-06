@@ -1,19 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { callbackSchema, preferencesSchema, signupSchema } from "@/lib/validation";
-
-describe("signup validation", () => {
-  it("normalises email and accepts strong passwords", () => {
-    const r = signupSchema.parse({ name: " Varun ", email: "VARUN@Example.com", password: "Str0ngPassword!" });
-    expect(r.email).toBe("varun@example.com");
-    expect(r.name).toBe("Varun");
-  });
-  it.each(["short1A", "alllowercase123", "ALLUPPERCASE123", "NoDigitsHereAtAll"])("rejects weak password %s", (password) => {
-    expect(signupSchema.safeParse({ name: "A", email: "a@b.co", password }).success).toBe(false);
-  });
-  it("strips control characters from names", () => {
-    expect(signupSchema.parse({ name: "Va\u0000run", email: "a@b.co", password: "Str0ngPassword!" }).name).toBe("Varun");
-  });
-});
+import { callbackSchema, preferencesSchema } from "@/lib/validation";
 
 describe("preferences validation", () => {
   const base = { jobType: "full-time", function: "Product Management", locations: ["Delhi"], remote: "any" };
@@ -25,6 +11,9 @@ describe("preferences validation", () => {
   it("requires at least one location and caps lists", () => {
     expect(preferencesSchema.safeParse({ ...base, locations: [] }).success).toBe(false);
     expect(preferencesSchema.safeParse({ ...base, targetCompanies: Array(26).fill("Acme") }).success).toBe(false);
+  });
+  it("strips control characters from free text", () => {
+    expect(preferencesSchema.parse({ ...base, brief: "AP\u0000M role" }).brief).toBe("APM role");
   });
   it("rejects unknown enum values", () => {
     expect(preferencesSchema.safeParse({ ...base, remote: "mars" }).success).toBe(false);

@@ -23,7 +23,7 @@ export const POST = handler(async (req: Request) => {
       preferences: prefs,
       resume: { lines },
       callbackUrl: new URL("/api/webhooks/n8n", env().APP_URL).toString(),
-      limits: { maxJobs: 60, maxTailored: 12 },
+      limits: { maxJobs: 60, maxTailored: 6 }, // small enough for free-tier LLM rate limits
     });
     await markSearch(searchId, "running");
   } catch (e) {

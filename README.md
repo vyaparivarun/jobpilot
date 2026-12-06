@@ -3,7 +3,8 @@
 AI job search copilot. A user uploads a resume and says what they want (job type, function, seniority, locations, remote preference, target industries and companies, plus a one-line brief). A multi-agent **n8n** workflow finds matching roles from official and public job sources, scores them, and writes a tailored resume for the best matches that only rephrases and reorders real resume facts. The user reviews each match with a line-by-line diff and approves a batch; approved jobs link straight to the employer's application page.
 
 - **Frontend + API:** Next.js 16 (App Router) on Vercel, Microsoft **Fluent 2** design system (`@fluentui/react-components` v9)
-- **Brain:** n8n workflow (`n8n/jobpilot-multi-agent.json`), triggered by webhook, five Claude agents
+- **Auth:** Google sign-in only, via Firebase Authentication (Spark/free plan); the server verifies Firebase ID tokens itself and issues its own HttpOnly session
+- **Brain:** n8n workflow, triggered by webhook, five AI agents. The LLM is swappable: `n8n/jobpilot-multi-agent.json` uses **Google Gemini (free tier)**, `.groq.json` uses **Groq (free tier)**, `.claude.json` uses the paid Anthropic API
 - **Data:** MongoDB Atlas (app data, encrypted PII) + Google Sheets log + Excel export
 
 ## Architecture
@@ -51,9 +52,20 @@ CI (`.github/workflows/ci.yml`) runs typecheck, all tests against a MongoDB serv
 ## n8n setup
 
 1. Import `n8n/jobpilot-multi-agent.json`.
-2. Create credentials: **Header Auth** (`Authorization` = `Bearer <N8N_WEBHOOK_TOKEN>`), **Anthropic**, **Google Sheets OAuth2**, **MongoDB**; select them on the nodes marked `REPLACE_…`.
+2. Create credentials: **Header Auth** (`Authorization` = `Bearer <N8N_WEBHOOK_TOKEN>`), your LLM key (**Google Gemini** from aistudio.google.com, or **Groq** from console.groq.com), **Google Sheets OAuth2**, **MongoDB**; select them on the nodes marked `REPLACE_…`. If the Gemini model id has been retired, pick a current free-tier model in each "… Model" node.
 3. Set n8n env vars: `JOBPILOT_APP_URL`, `JOBPILOT_CALLBACK_SECRET` (same as the app's `N8N_CALLBACK_SECRET`), optional `ADZUNA_APP_ID`, `ADZUNA_APP_KEY`, `JOOBLE_API_KEY`, and `N8N_BLOCK_ENV_ACCESS_IN_NODE=false`.
 4. Create a Google Sheet with a tab named `Jobs` and paste its ID into **Log to Google Sheet**.
 5. Activate the workflow and put its production webhook URL in the app's `N8N_WEBHOOK_URL`.
 
 Edit agent prompts in `n8n/prompts.mjs` and job logic in `n8n/lib/`, then run `node scripts/build-n8n.mjs`.
+
+## Running at zero cost
+
+| Piece | Free option | Limits to know |
+|---|---|---|
+| Hosting | Vercel Hobby | Personal, non-commercial use only. |
+| Database | MongoDB Atlas M0 | 512 MB storage. |
+| Sign-in | Firebase Auth (Spark) | Google sign-in is free. |
+| LLM | Gemini API free tier or Groq free tier | Per-minute and per-day request caps; the workflow tailors at most 6 resumes per search and waits/retries on rate limits. On Gemini's free tier Google may use prompts to improve its products; contact details are redacted from resume facts before they are sent. |
+| n8n | Self-hosted Community Edition | n8n Cloud has no free plan. |
+| Job APIs | Greenhouse, Lever, Ashby, Remotive, RemoteOK (no key); Adzuna, Jooble (free keys) | Light, polite usage. |

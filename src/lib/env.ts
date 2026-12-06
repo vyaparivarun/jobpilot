@@ -14,6 +14,7 @@ const schema = z.object({
   N8N_WEBHOOK_TOKEN: z.string().min(24).optional().or(z.literal("")),
   N8N_CALLBACK_SECRET: z.string().min(24),
   APP_URL: z.url(),
+  FIREBASE_PROJECT_ID: z.string().regex(/^[a-z0-9-]{4,40}$/, "Firebase project id"),
   DAILY_APPROVAL_CAP: z.coerce.number().int().min(1).max(100).default(25),
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
 });

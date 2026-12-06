@@ -1,5 +1,5 @@
 {
-  "name": "JobPilot · Multi-agent job search",
+  "name": "JobPilot · Multi-agent job search (Google Gemini (free tier))",
   "nodes": [
     {
       "id": "779834da-cb3e-44d3-aaed-4f4f32579d0d",
@@ -11,7 +11,7 @@
         -420
       ],
       "parameters": {
-        "content": "## JobPilot multi-agent job search\nTriggered by the JobPilot web app (webhook, Bearer token). Returns 200 immediately, then:\n1. **Resume Analyst Agent** builds a factual profile from numbered resume lines.\n2. **Search Strategist Agent** plans precise queries.\n3. **Plan Source Requests** targets official/public sources only: Greenhouse, Lever, Ashby career APIs for selected companies, Remotive, RemoteOK, Adzuna, Jooble. LinkedIn/Naukri are not scraped (their terms forbid it).\n4. **Normalize, Dedupe & Rank** (tested code) + **Match Analyst Agent** score fit.\n5. **Resume Tailor Agent** rephrases/reorders real resume facts for top matches; **Fact Checker Agent** audits every claim. The app re-checks again.\n6. Results go to Google Sheets, a MongoDB job pool, and back to the app (HMAC-signed). Nothing is ever submitted to employers from here.",
+        "content": "## JobPilot multi-agent job search (LLM: Google Gemini (free tier))\nTriggered by the JobPilot web app (webhook, Bearer token). Returns 200 immediately, then:\n1. **Resume Analyst Agent** builds a factual profile from numbered resume lines.\n2. **Search Strategist Agent** plans precise queries.\n3. **Plan Source Requests** targets official/public sources only: Greenhouse, Lever, Ashby career APIs for selected companies, Remotive, RemoteOK, Adzuna, Jooble. LinkedIn/Naukri are not scraped (their terms forbid it).\n4. **Normalize, Dedupe & Rank** (tested code) + **Match Analyst Agent** score fit.\n5. **Resume Tailor Agent** rephrases/reorders real resume facts for top matches; **Fact Checker Agent** audits every claim. The app re-checks again.\n6. Results go to Google Sheets, a MongoDB job pool, and back to the app (HMAC-signed). Nothing is ever submitted to employers from here.",
         "width": 560,
         "height": 360,
         "color": 4
@@ -27,7 +27,7 @@
         -30
       ],
       "parameters": {
-        "content": "### Setup\nCredentials: Header Auth (Authorization: Bearer <N8N_WEBHOOK_TOKEN>), Anthropic, Google Sheets OAuth2, MongoDB.\nn8n env: JOBPILOT_APP_URL, JOBPILOT_CALLBACK_SECRET, optional ADZUNA_APP_ID, ADZUNA_APP_KEY, JOOBLE_API_KEY. Set N8N_BLOCK_ENV_ACCESS_IN_NODE=false.\nGoogle Sheet: set the document ID in \"Log to Google Sheet\"; sheet tab \"Jobs\".",
+        "content": "### Setup\nCredentials: Header Auth (Authorization: Bearer <N8N_WEBHOOK_TOKEN>), Google Gemini (free tier) key, Google Sheets OAuth2, MongoDB.\nn8n env: JOBPILOT_APP_URL, JOBPILOT_CALLBACK_SECRET, optional ADZUNA_APP_ID, ADZUNA_APP_KEY, JOOBLE_API_KEY. Set N8N_BLOCK_ENV_ACCESS_IN_NODE=false.\nGoogle Sheet: set the document ID in \"Log to Google Sheet\"; sheet tab \"Jobs\".",
         "width": 560,
         "height": 220,
         "color": 6
@@ -92,33 +92,30 @@
         }
       },
       "retryOnFail": true,
-      "maxTries": 2,
-      "waitBetweenTries": 3000,
+      "maxTries": 3,
+      "waitBetweenTries": 20000,
       "onError": "continueRegularOutput"
     },
     {
       "id": "e8fb25b4-e6b9-4c5f-af8b-6bc81c4e6312",
       "name": "Resume Analyst Agent Model",
-      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
-      "typeVersion": 1.3,
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
       "position": [
         380,
         220
       ],
       "parameters": {
-        "model": {
-          "__rl": true,
-          "mode": "id",
-          "value": "claude-opus-5-5"
-        },
+        "modelName": "models/gemini-3-flash-preview",
         "options": {
-          "maxTokensToSample": 8192
+          "maxOutputTokens": 8192,
+          "temperature": 0.2
         }
       },
       "credentials": {
-        "anthropicApi": {
-          "id": "REPLACE_ANTHROPIC_CREDENTIAL",
-          "name": "Anthropic account"
+        "googlePalmApi": {
+          "id": "REPLACE_GEMINI_CREDENTIAL",
+          "name": "Google Gemini (AI Studio key)"
         }
       }
     },
@@ -155,33 +152,30 @@
         }
       },
       "retryOnFail": true,
-      "maxTries": 2,
-      "waitBetweenTries": 3000,
+      "maxTries": 3,
+      "waitBetweenTries": 20000,
       "onError": "continueRegularOutput"
     },
     {
       "id": "d4593869-1044-40b8-a9f1-0cf226040195",
       "name": "Search Strategist Agent Model",
-      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
-      "typeVersion": 1.3,
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
       "position": [
         720,
         220
       ],
       "parameters": {
-        "model": {
-          "__rl": true,
-          "mode": "id",
-          "value": "claude-opus-5-5"
-        },
+        "modelName": "models/gemini-3-flash-preview",
         "options": {
-          "maxTokensToSample": 8192
+          "maxOutputTokens": 8192,
+          "temperature": 0.2
         }
       },
       "credentials": {
-        "anthropicApi": {
-          "id": "REPLACE_ANTHROPIC_CREDENTIAL",
-          "name": "Anthropic account"
+        "googlePalmApi": {
+          "id": "REPLACE_GEMINI_CREDENTIAL",
+          "name": "Google Gemini (AI Studio key)"
         }
       }
     },
@@ -296,33 +290,30 @@
         }
       },
       "retryOnFail": true,
-      "maxTries": 2,
-      "waitBetweenTries": 3000,
+      "maxTries": 3,
+      "waitBetweenTries": 20000,
       "onError": "continueRegularOutput"
     },
     {
       "id": "c1e2c5f3-e48c-492c-ad9e-98c10ea0feb7",
       "name": "Match Analyst Agent Model",
-      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
-      "typeVersion": 1.3,
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
       "position": [
         1720,
         220
       ],
       "parameters": {
-        "model": {
-          "__rl": true,
-          "mode": "id",
-          "value": "claude-opus-5-5"
-        },
+        "modelName": "models/gemini-3-flash-preview",
         "options": {
-          "maxTokensToSample": 8192
+          "maxOutputTokens": 8192,
+          "temperature": 0.2
         }
       },
       "credentials": {
-        "anthropicApi": {
-          "id": "REPLACE_ANTHROPIC_CREDENTIAL",
-          "name": "Anthropic account"
+        "googlePalmApi": {
+          "id": "REPLACE_GEMINI_CREDENTIAL",
+          "name": "Google Gemini (AI Studio key)"
         }
       }
     },
@@ -407,33 +398,30 @@
         }
       },
       "retryOnFail": true,
-      "maxTries": 2,
-      "waitBetweenTries": 3000,
+      "maxTries": 3,
+      "waitBetweenTries": 20000,
       "onError": "continueRegularOutput"
     },
     {
       "id": "cde41230-836d-4bfe-a0bd-53a960d961d9",
       "name": "Resume Tailor Agent Model",
-      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
-      "typeVersion": 1.3,
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
       "position": [
         2500,
         20
       ],
       "parameters": {
-        "model": {
-          "__rl": true,
-          "mode": "id",
-          "value": "claude-opus-5-5"
-        },
+        "modelName": "models/gemini-3-flash-preview",
         "options": {
-          "maxTokensToSample": 8192
+          "maxOutputTokens": 8192,
+          "temperature": 0.2
         }
       },
       "credentials": {
-        "anthropicApi": {
-          "id": "REPLACE_ANTHROPIC_CREDENTIAL",
-          "name": "Anthropic account"
+        "googlePalmApi": {
+          "id": "REPLACE_GEMINI_CREDENTIAL",
+          "name": "Google Gemini (AI Studio key)"
         }
       }
     },
@@ -470,33 +458,30 @@
         }
       },
       "retryOnFail": true,
-      "maxTries": 2,
-      "waitBetweenTries": 3000,
+      "maxTries": 3,
+      "waitBetweenTries": 20000,
       "onError": "continueRegularOutput"
     },
     {
       "id": "4f9c8713-7007-42ba-a80f-19d57fbe1bea",
       "name": "Fact Checker Agent Model",
-      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
-      "typeVersion": 1.3,
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
       "position": [
         2840,
         20
       ],
       "parameters": {
-        "model": {
-          "__rl": true,
-          "mode": "id",
-          "value": "claude-opus-5-5"
-        },
+        "modelName": "models/gemini-3-flash-preview",
         "options": {
-          "maxTokensToSample": 8192
+          "maxOutputTokens": 8192,
+          "temperature": 0.2
         }
       },
       "credentials": {
-        "anthropicApi": {
-          "id": "REPLACE_ANTHROPIC_CREDENTIAL",
-          "name": "Anthropic account"
+        "googlePalmApi": {
+          "id": "REPLACE_GEMINI_CREDENTIAL",
+          "name": "Google Gemini (AI Studio key)"
         }
       }
     },

@@ -5,7 +5,8 @@
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { cookieJar } from "./setup";
-import { fileFrom, makePdf, SAMPLE_RESUME_LINES } from "./helpers";
+import { fileFrom, firebaseTestKeys, firebaseToken, makePdf, SAMPLE_RESUME_LINES } from "./helpers";
+import { setFirebaseKeysForTests } from "@/lib/firebaseAuth";
 import { resetEnvCache } from "@/lib/env";
 import { closeDb } from "@/lib/db";
 import { MemoryRateLimitStore, setRateLimitStore } from "@/lib/rateLimit";
@@ -27,8 +28,7 @@ if (!mongoUri) {
 
 const APP = process.env.APP_URL!;
 const routes = {
-  signup: () => import("@/app/api/auth/signup/route"),
-  login: () => import("@/app/api/auth/login/route"),
+  google: () => import("@/app/api/auth/google/route"),
   logout: () => import("@/app/api/auth/logout/route"),
   me: () => import("@/app/api/me/route"),
   resume: () => import("@/app/api/resume/route"),
@@ -53,11 +53,11 @@ function req(path: string, init: RequestInit & { json?: unknown; origin?: string
   return new Request(APP + path, { ...init, headers, body });
 }
 
-async function signup(email: string) {
+async function signIn(email: string, uid = `uid-${email}`) {
   cookieJar.clear();
-  const { POST } = await routes.signup();
-  const res = await POST(req("/api/auth/signup", { method: "POST", json: { name: "Test User", email, password: "Str0ngPassword!" } }));
-  expect(res.status).toBe(201);
+  const { POST } = await routes.google();
+  const res = await POST(req("/api/auth/google", { method: "POST", json: { idToken: await firebaseToken({ email }, { uid }) } }));
+  expect(res.status).toBe(200);
   return cookieJar.get(SESSION_COOKIE)!;
 }
 
@@ -76,32 +76,35 @@ describe.skipIf(!mongoUri)("API end-to-end", () => {
     process.env.MONGODB_URI = mongoUri;
     resetEnvCache();
     setRateLimitStore(new MemoryRateLimitStore());
+    setFirebaseKeysForTests((await firebaseTestKeys()).jwks);
   });
   afterAll(async () => {
     await closeDb();
     await stopMemory?.();
   });
 
-  it("signs up, rejects duplicates, and blocks cross-site requests", async () => {
-    userA = await signup("varun@example.com");
-    expect(userA).toBeTruthy();
-    const { POST } = await routes.signup();
-    const dup = await POST(req("/api/auth/signup", { method: "POST", json: { name: "X", email: "VARUN@example.com", password: "Str0ngPassword!" } }));
-    expect(dup.status).toBe(409);
-    const csrf = await POST(req("/api/auth/signup", { method: "POST", origin: "https://evil.example", json: { name: "X", email: "x@example.com", password: "Str0ngPassword!" } }));
+  it("signs in with Google, reuses the account on repeat sign-in, and blocks cross-site requests", async () => {
+    userA = await signIn("varun@example.com", "uid-varun");
+    const again = await signIn("varun@example.com", "uid-varun");
+    expect(again).toBeTruthy();
+    const { getDb } = await import("@/lib/db");
+    expect(await (await getDb()).collection("users").countDocuments()).toBe(1);
+    const { POST } = await routes.google();
+    const csrf = await POST(req("/api/auth/google", { method: "POST", origin: "https://evil.example", json: { idToken: await firebaseToken() } }));
     expect(csrf.status).toBe(403);
+    userA = again;
   });
 
-  it("logs in with correct credentials only, with a generic error", async () => {
-    const { POST } = await routes.login();
-    const bad = await POST(req("/api/auth/login", { method: "POST", json: { email: "varun@example.com", password: "wrong-password" } }));
-    expect(bad.status).toBe(401);
-    const unknown = await POST(req("/api/auth/login", { method: "POST", json: { email: "nobody@example.com", password: "wrong-password" } }));
-    expect((await unknown.json()).error).toBe((await bad.json()).error);
-    cookieJar.clear();
-    const ok = await POST(req("/api/auth/login", { method: "POST", json: { email: "varun@example.com", password: "Str0ngPassword!" } }));
-    expect(ok.status).toBe(200);
-    userA = cookieJar.get(SESSION_COOKIE)!;
+  it("rejects forged, wrong-project, non-Google, unverified and stale tokens", async () => {
+    const { POST } = await routes.google();
+    const call = async (idToken: string) => (await POST(req("/api/auth/google", { method: "POST", json: { idToken } }))).status;
+    const good = await firebaseToken();
+    expect(await call(good.slice(0, -6) + "AAAAAA")).toBe(401);
+    expect(await call(await firebaseToken({}, { project: "someone-else" }))).toBe(401);
+    expect(await call(await firebaseToken({ firebase: { sign_in_provider: "password" } }))).toBe(401);
+    expect(await call(await firebaseToken({ email_verified: false }))).toBe(401);
+    expect(await call(await firebaseToken({}, { authAgeSec: 3600 }))).toBe(401);
+    expect(await call("x".repeat(20))).toBe(400);
   });
 
   it("rejects unauthenticated and forged sessions", async () => {
@@ -234,7 +237,7 @@ describe.skipIf(!mongoUri)("API end-to-end", () => {
   });
 
   it("prevents one user from reading another user's jobs (IDOR)", async () => {
-    await signup("other@example.com");
+    await signIn("other@example.com");
     const { GET } = await routes.job();
     const r = await GET(req(`/api/jobs/${jobIds[0]}`), { params: Promise.resolve({ id: jobIds[0]! }) });
     expect(r.status).toBe(404);
@@ -253,11 +256,11 @@ describe.skipIf(!mongoUri)("API end-to-end", () => {
   });
 
   it("deletes the account and all its data", async () => {
-    await signup("delete-me@example.com");
+    await signIn("delete-me@example.com", "uid-delete");
     const { DELETE } = await routes.me();
     expect((await DELETE(req("/api/me", { method: "DELETE" }))).status).toBe(200);
     const { getDb } = await import("@/lib/db");
     const { blindIndex } = await import("@/lib/crypto");
-    expect(await (await getDb()).collection("users").findOne({ emailIndex: blindIndex("delete-me@example.com") })).toBeNull();
+    expect(await (await getDb()).collection("users").findOne({ uidIndex: blindIndex("google:uid-delete") })).toBeNull();
   });
 });

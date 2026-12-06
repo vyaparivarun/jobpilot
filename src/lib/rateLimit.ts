@@ -32,7 +32,6 @@ export class MemoryRateLimitStore implements RateLimitStore {
 
 export const LIMITS = {
   login: { limit: 8, windowMs: 15 * 60_000 },
-  signup: { limit: 5, windowMs: 60 * 60_000 },
   upload: { limit: 10, windowMs: 60 * 60_000 },
   search: { limit: 6, windowMs: 24 * 60 * 60_000 },
   api: { limit: 120, windowMs: 60_000 },

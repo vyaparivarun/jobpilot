@@ -43,8 +43,8 @@ export function Landing() {
           for each match. You review and approve every application.
         </Subtitle1>
         <div className={s.ctas}>
-          <Button as="a" href="/signup" appearance="primary" size="large">Get started</Button>
-          <Button as="a" href="/login" size="large">I have an account</Button>
+          <Button as="a" href="/login" appearance="primary" size="large">Continue with Google</Button>
+          
         </div>
         <Caption1>JobPilot improves the quality and reach of your applications. It can't promise interviews; hiring decisions are always the employer's.</Caption1>
       </section>

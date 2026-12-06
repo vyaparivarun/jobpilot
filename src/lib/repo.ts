@@ -2,7 +2,6 @@ import { ObjectId, type Db } from "mongodb";
 import { diffWords } from "diff";
 import { getDb } from "./db";
 import { blindIndex, decryptBuffer, decryptString, encryptBuffer, encryptString, sha256 } from "./crypto";
-import { hashPassword } from "./auth";
 import { HttpError } from "./http";
 import { factCheckBullets, type FactIssue } from "./factCheck";
 import type { CallbackJob, CallbackPayload, Preferences } from "./validation";
@@ -18,31 +17,23 @@ export async function audit(db: Db, userId: ObjectId, action: string, meta: Reco
 }
 
 // ---------------- users ----------------
-export async function createUser(input: { name: string; email: string; password: string }) {
+/** Creates or finds the user for a verified Google identity. Lookup is by a keyed hash of the Firebase uid. */
+export async function upsertGoogleUser(input: { uid: string; email: string; name: string }) {
   const db = await getDb();
-  const doc = {
-    emailIndex: blindIndex(input.email),
-    emailEnc: encryptString(input.email),
-    nameEnc: encryptString(input.name),
-    passwordHash: await hashPassword(input.password),
-    sessionVersion: 0,
-    createdAt: new Date(),
-  };
-  try {
-    const r = await db.collection("users").insertOne(doc);
-    await audit(db, r.insertedId, "user.signup");
-    return { id: r.insertedId.toHexString(), sessionVersion: 0 };
-  } catch (e: unknown) {
-    if ((e as { code?: number }).code === 11000) throw new HttpError(409, "An account with this email already exists");
-    throw e;
-  }
-}
-
-export async function findUserForLogin(email: string) {
-  const db = await getDb();
-  const u = await db.collection("users").findOne({ emailIndex: blindIndex(email) });
-  if (!u) return null;
-  return { id: u._id.toHexString(), passwordHash: u.passwordHash as string, sessionVersion: (u.sessionVersion as number) ?? 0 };
+  const uidIndex = blindIndex(`google:${input.uid}`);
+  const now = new Date();
+  const r = await db.collection("users").findOneAndUpdate(
+    { uidIndex },
+    {
+      $set: { emailEnc: encryptString(input.email), emailIndex: blindIndex(input.email), nameEnc: encryptString(input.name), lastLoginAt: now },
+      $setOnInsert: { uidIndex, provider: "google", sessionVersion: 0, createdAt: now },
+    },
+    { upsert: true, returnDocument: "after", includeResultMetadata: true },
+  );
+  const doc = r.value!;
+  const isNew = !r.lastErrorObject?.updatedExisting;
+  await audit(db, doc._id, isNew ? "user.signup" : "user.login", { provider: "google" });
+  return { id: doc._id.toHexString(), sessionVersion: (doc.sessionVersion as number) ?? 0, isNew };
 }
 
 export async function getProfile(userId: string) {

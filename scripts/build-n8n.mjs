@@ -1,5 +1,5 @@
 // Builds n8n/jobpilot-multi-agent.json from source so the Code nodes ship the exact, unit-tested logic.
-// Usage: node scripts/build-n8n.mjs
+// Usage: node scripts/build-n8n.mjs   (writes one workflow per LLM provider)
 import { readFileSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import path from "node:path";
@@ -8,7 +8,39 @@ import { PROMPTS } from "../n8n/prompts.mjs";
 const root = path.resolve(import.meta.dirname, "..");
 const JOBLOGIC = readFileSync(path.join(root, "n8n/lib/jobLogic.js"), "utf8");
 const COMPANIES = JSON.stringify(JSON.parse(readFileSync(path.join(root, "n8n/lib/companies.json"), "utf8")));
-const MODEL = "claude-opus-5-5";
+// Swappable LLM "brain". Gemini is the default because its API has a free tier.
+const PROVIDERS = {
+  gemini: {
+    file: "jobpilot-multi-agent.json",
+    label: "Google Gemini (free tier)",
+    node: (pos) => ({
+      type: "@n8n/n8n-nodes-langchain.lmChatGoogleGemini", typeVersion: 1, position: pos,
+      parameters: { modelName: "models/gemini-3-flash-preview", options: { maxOutputTokens: 8192, temperature: 0.2 } },
+      credentials: { googlePalmApi: { id: "REPLACE_GEMINI_CREDENTIAL", name: "Google Gemini (AI Studio key)" } },
+    }),
+  },
+  groq: {
+    file: "jobpilot-multi-agent.groq.json",
+    label: "Groq (free tier)",
+    node: (pos) => ({
+      type: "@n8n/n8n-nodes-langchain.lmChatGroq", typeVersion: 1, position: pos,
+      parameters: { model: "llama-3.3-70b-versatile", options: { maxTokensToSample: 8192, temperature: 0.2 } },
+      credentials: { groqApi: { id: "REPLACE_GROQ_CREDENTIAL", name: "Groq account" } },
+    }),
+  },
+  anthropic: {
+    file: "jobpilot-multi-agent.claude.json",
+    label: "Anthropic Claude (paid API)",
+    node: (pos) => ({
+      type: "@n8n/n8n-nodes-langchain.lmChatAnthropic", typeVersion: 1.3, position: pos,
+      parameters: { model: { __rl: true, mode: "id", value: "claude-opus-5-5" }, options: { maxTokensToSample: 8192 } },
+      credentials: { anthropicApi: { id: "REPLACE_ANTHROPIC_CREDENTIAL", name: "Anthropic account" } },
+    }),
+  },
+};
+
+function build(providerKey) {
+const PROVIDER = PROVIDERS[providerKey];
 
 const id = (name) => {
   const h = createHash("sha1").update("jobpilot:" + name).digest("hex");
@@ -196,11 +228,11 @@ const agent = (name, position, prompt) => {
     text: prompt.text,
     hasOutputParser: true,
     options: { systemMessage: prompt.system, maxIterations: 3 },
-  }, { retryOnFail: true, maxTries: 2, waitBetweenTries: 3000, onError: "continueRegularOutput" });
-  const m = node(`${name} Model`, "@n8n/n8n-nodes-langchain.lmChatAnthropic", 1.3, [position[0] - 80, position[1] + 220], {
-    model: { __rl: true, mode: "id", value: MODEL },
-    options: { maxTokensToSample: 8192 },
-  }, { credentials: { anthropicApi: { id: "REPLACE_ANTHROPIC_CREDENTIAL", name: "Anthropic account" } } });
+  }, { retryOnFail: true, maxTries: 3, waitBetweenTries: 20000, onError: "continueRegularOutput" }); // long waits ride out free-tier rate limits
+  const mName = `${name} Model`;
+  const spec = PROVIDER.node([position[0] - 80, position[1] + 220]);
+  nodes.push({ id: id(mName), name: mName, ...spec });
+  const m = mName;
   const p = node(`${name} Output`, "@n8n/n8n-nodes-langchain.outputParserStructured", 1.2, [position[0] + 120, position[1] + 220], {
     schemaType: "manual",
     inputSchema: JSON.stringify(prompt.schema, null, 2),
@@ -214,7 +246,7 @@ const sticky = (name, position, content, width = 420, height = 260, color = 7) =
   node(name, "n8n-nodes-base.stickyNote", 1, position, { content, width, height, color });
 
 // ---- Graph ----
-sticky("About", [-660, -420], `## JobPilot multi-agent job search
+sticky("About", [-660, -420], `## JobPilot multi-agent job search (LLM: ${PROVIDER.label})
 Triggered by the JobPilot web app (webhook, Bearer token). Returns 200 immediately, then:
 1. **Resume Analyst Agent** builds a factual profile from numbered resume lines.
 2. **Search Strategist Agent** plans precise queries.
@@ -223,7 +255,7 @@ Triggered by the JobPilot web app (webhook, Bearer token). Returns 200 immediate
 5. **Resume Tailor Agent** rephrases/reorders real resume facts for top matches; **Fact Checker Agent** audits every claim. The app re-checks again.
 6. Results go to Google Sheets, a MongoDB job pool, and back to the app (HMAC-signed). Nothing is ever submitted to employers from here.`, 560, 360, 4);
 sticky("Setup", [-660, -30], `### Setup
-Credentials: Header Auth (Authorization: Bearer <N8N_WEBHOOK_TOKEN>), Anthropic, Google Sheets OAuth2, MongoDB.
+Credentials: Header Auth (Authorization: Bearer <N8N_WEBHOOK_TOKEN>), ${PROVIDER.label} key, Google Sheets OAuth2, MongoDB.
 n8n env: JOBPILOT_APP_URL, JOBPILOT_CALLBACK_SECRET, optional ADZUNA_APP_ID, ADZUNA_APP_KEY, JOOBLE_API_KEY. Set N8N_BLOCK_ENV_ACCESS_IN_NODE=false.
 Google Sheet: set the document ID in "Log to Google Sheet"; sheet tab "Jobs".`, 560, 220, 6);
 
@@ -312,7 +344,7 @@ conn(C, SR); conn(SR, GS);
 conn(C, PP); conn(PP, MG);
 
 const workflow = {
-  name: "JobPilot · Multi-agent job search",
+  name: `JobPilot · Multi-agent job search (${PROVIDER.label})`,
   nodes,
   connections,
   settings: { executionOrder: "v1", saveManualExecutions: true, saveDataErrorExecution: "all", saveDataSuccessExecution: "none", executionTimeout: 1800, callerPolicy: "workflowsFromSameOwner" },
@@ -321,5 +353,8 @@ const workflow = {
   tags: [],
 };
 
-writeFileSync(path.join(root, "n8n/jobpilot-multi-agent.json"), JSON.stringify(workflow, null, 2) + "\n");
-console.log(`Wrote n8n/jobpilot-multi-agent.json with ${nodes.length} nodes`);
+writeFileSync(path.join(root, "n8n", PROVIDER.file), JSON.stringify(workflow, null, 2) + "\n");
+console.log(`Wrote n8n/${PROVIDER.file} with ${nodes.length} nodes`);
+}
+
+for (const k of Object.keys(PROVIDERS)) build(k);

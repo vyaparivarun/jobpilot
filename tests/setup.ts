@@ -10,6 +10,7 @@ process.env.APP_URL ??= "https://jobpilot.test";
 process.env.MONGODB_URI ??= "mongodb://127.0.0.1:1/unused";
 process.env.MONGODB_DB ??= `jobpilot_test_${Date.now()}`;
 process.env.DAILY_APPROVAL_CAP ??= "3";
+process.env.FIREBASE_PROJECT_ID ??= "jobpilot-test";
 
 // Minimal cookie jar standing in for next/headers outside a Next request scope.
 export const cookieJar = new Map<string, string>();

@@ -8,23 +8,6 @@ const text = (max: number) =>
     // strip control chars (keeps newlines/tabs)
     .transform((s) => s.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, ""));
 
-export const passwordSchema = z
-  .string()
-  .min(12, "Use at least 12 characters")
-  .max(128)
-  .refine((p) => /[a-z]/.test(p) && /[A-Z]/.test(p) && /\d/.test(p), "Use upper and lower case letters and a number");
-
-export const signupSchema = z.object({
-  name: text(80).pipe(z.string().min(1, "Name is required")),
-  email: z.email().max(254).transform((e) => e.toLowerCase()),
-  password: passwordSchema,
-});
-
-export const loginSchema = z.object({
-  email: z.email().max(254).transform((e) => e.toLowerCase()),
-  password: z.string().min(1).max(128),
-});
-
 export const JOB_TYPES = ["full-time", "part-time", "contract", "internship"] as const;
 export const REMOTE_PREFS = ["remote", "hybrid", "onsite", "any"] as const;
 export const SENIORITY = ["entry", "associate", "mid", "senior", "lead"] as const;

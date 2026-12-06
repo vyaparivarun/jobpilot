@@ -55,6 +55,7 @@ function req(path: string, init: RequestInit & { json?: unknown; origin?: string
 
 async function signIn(email: string, uid = `uid-${email}`) {
   cookieJar.clear();
+  setRateLimitStore(new MemoryRateLimitStore()); // each helper sign-in starts a fresh window; the limit itself is tested below
   const { POST } = await routes.google();
   const res = await POST(req("/api/auth/google", { method: "POST", json: { idToken: await firebaseToken({ email }, { uid }) } }));
   expect(res.status).toBe(200);
@@ -105,6 +106,16 @@ describe.skipIf(!mongoUri)("API end-to-end", () => {
     expect(await call(await firebaseToken({ email_verified: false }))).toBe(401);
     expect(await call(await firebaseToken({}, { authAgeSec: 3600 }))).toBe(401);
     expect(await call("x".repeat(20))).toBe(400);
+  });
+
+  it("rate-limits repeated sign-in attempts from one IP", async () => {
+    setRateLimitStore(new MemoryRateLimitStore());
+    const { POST } = await routes.google();
+    const statuses: number[] = [];
+    for (let i = 0; i < 10; i++) statuses.push((await POST(req("/api/auth/google", { method: "POST", json: { idToken: "x".repeat(200) } }))).status);
+    expect(statuses.slice(0, 8).every((s) => s === 400 || s === 401)).toBe(true);
+    expect(statuses.at(-1)).toBe(429);
+    setRateLimitStore(new MemoryRateLimitStore());
   });
 
   it("rejects unauthenticated and forged sessions", async () => {

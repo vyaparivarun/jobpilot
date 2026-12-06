@@ -1,0 +1,4 @@
+html, body { margin: 0; padding: 0; }
+body { font-family: "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif; -webkit-font-smoothing: antialiased; }
+*, *::before, *::after { box-sizing: border-box; }
+:focus-visible { outline-offset: 2px; }

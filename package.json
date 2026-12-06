@@ -16,12 +16,13 @@
     "validate:n8n": "node scripts/validate-n8n.mjs"
   },
   "dependencies": {
+    "@firebase/app": "^0.16.2",
+    "@firebase/auth": "^1.13.6",
     "@fluentui/react-components": "^9.75.3",
     "@fluentui/react-icons": "^2.0.347",
     "@griffel/react": "^1.7.8",
     "diff": "^9.0.0",
     "exceljs": "^4.4.0",
-    "firebase": "^13.4.0",
     "jose": "^6.3.0",
     "mongodb": "^7.10.0",
     "next": "^16.5.0",

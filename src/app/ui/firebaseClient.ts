@@ -1,7 +1,7 @@
 "use client";
 
-import { initializeApp, getApps, type FirebaseApp } from "firebase/app";
-import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, browserSessionPersistence, setPersistence } from "firebase/auth";
+import { initializeApp, getApps, type FirebaseApp } from "@firebase/app";
+import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, browserSessionPersistence, setPersistence } from "@firebase/auth";
 
 // Firebase web config values are public identifiers, not secrets (access is enforced by authorized domains).
 const config = {

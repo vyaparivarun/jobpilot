@@ -8,6 +8,7 @@ import {
 import { DocumentPdfRegular, ArrowUploadRegular, SearchSparkleRegular, SaveRegular } from "@fluentui/react-icons";
 import { api } from "./api";
 import type { Me, Preferences, Search } from "./types";
+import { ApplicantProfileCard, ExtensionCard } from "./ApplyTools";
 
 const useStyles = makeStyles({
   grid: { display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1.4fr)", gap: tokens.spacingHorizontalXL, "@media (max-width: 900px)": { gridTemplateColumns: "1fr" } },
@@ -30,7 +31,11 @@ export function ProfileTab({ me, reload, notify }: { me: Me; reload: () => Promi
         <ResumeCard me={me} reload={reload} notify={notify} />
         <SearchCard me={me} reload={reload} notify={notify} />
       </div>
-      <PreferencesCard initial={me.preferences} reload={reload} notify={notify} />
+      <div className={s.col}>
+        <PreferencesCard initial={me.preferences} reload={reload} notify={notify} />
+        <ApplicantProfileCard notify={notify} />
+        <ExtensionCard notify={notify} />
+      </div>
     </div>
   );
 }

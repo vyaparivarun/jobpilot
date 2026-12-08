@@ -58,6 +58,8 @@ export async function deleteAccount(userId: string) {
     db.collection("searches").deleteMany({ userId: _id }),
     db.collection("jobs").deleteMany({ userId: _id }),
     db.collection("search_candidates").deleteMany({ userId: _id }),
+    db.collection("ext_tokens").deleteMany({ userId: _id }),
+    db.collection("applicant_profiles").deleteMany({ userId: _id }),
     db.collection("audit").deleteMany({ userId: _id }),
   ]);
   await db.collection("users").deleteOne({ _id });

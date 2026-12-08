@@ -40,6 +40,12 @@ const routes = {
   approve: () => import("@/app/api/applications/approve/route"),
   step: () => import("@/app/api/searches/[id]/step/route"),
   cron: () => import("@/app/api/cron/advance/route"),
+  extToken: () => import("@/app/api/extension/token/route"),
+  applicant: () => import("@/app/api/applicant-profile/route"),
+  extQueue: () => import("@/app/api/ext/queue/route"),
+  extPack: () => import("@/app/api/ext/jobs/[id]/pack/route"),
+  extApplied: () => import("@/app/api/ext/jobs/[id]/applied/route"),
+  jobResume: () => import("@/app/api/jobs/[id]/resume/route"),
 };
 
 function req(path: string, init: RequestInit & { json?: unknown; origin?: string | null } = {}) {
@@ -356,6 +362,44 @@ describe.skipIf(!mongoUri)("API end-to-end", () => {
     }
   });
 
+  it("pairs the extension with a token and serves the apply queue, pack and tailored PDF", async () => {
+    const { PUT } = await routes.applicant();
+    expect((await PUT(req("/api/applicant-profile", { method: "PUT", json: { phone: "+91 98100 00000", linkedin: "javascript:x" } }))).status).toBe(400);
+    expect((await PUT(req("/api/applicant-profile", { method: "PUT", json: { phone: "+91 98100 00000", linkedin: "https://linkedin.com/in/varun", city: "New Delhi" } }))).status).toBe(200);
+
+    const tok = await routes.extToken();
+    expect((await tok.POST(req("/api/extension/token", { method: "POST", origin: "https://evil.example" }))).status).toBe(403);
+    const token = (await (await tok.POST(req("/api/extension/token", { method: "POST" }))).json()).token as string;
+    expect(token).toMatch(/^jpx_/);
+    const { getDb } = await import("@/lib/db");
+    const stored = await (await getDb()).collection("ext_tokens").findOne({});
+    expect(JSON.stringify(stored)).not.toContain(token); // only the hash is stored
+
+    const ext = (path: string, t = token, init: RequestInit = {}) => new Request(APP + path, { ...init, headers: { authorization: `Bearer ${t}` } });
+    const { GET: queue } = await routes.extQueue();
+    expect((await queue(ext("/api/ext/queue", "jpx_" + "x".repeat(43)))).status).toBe(401);
+    expect((await queue(new Request(APP + "/api/ext/queue"))).status).toBe(401);
+    const q = (await (await queue(ext("/api/ext/queue"))).json()).jobs as { id: string; applyUrl: string }[];
+    expect(q.length).toBeGreaterThan(0); // the jobs approved above
+
+    const { GET: pack } = await routes.extPack();
+    const p = await (await pack(ext(`/api/ext/jobs/${q[0]!.id}/pack`), { params: Promise.resolve({ id: q[0]!.id }) })).json();
+    expect(p.applicant).toMatchObject({ email: "varun@example.com", phone: "+91 98100 00000", city: "New Delhi" });
+    expect(Buffer.from(p.resume.base64, "base64").subarray(0, 5).toString()).toBe("%PDF-");
+
+    const { POST: applied } = await routes.extApplied();
+    expect((await applied(ext(`/api/ext/jobs/${q[0]!.id}/applied`, token, { method: "POST" }), { params: Promise.resolve({ id: q[0]!.id }) })).status).toBe(200);
+    expect(((await (await queue(ext("/api/ext/queue"))).json()).jobs as { id: string }[]).some((j) => j.id === q[0]!.id)).toBe(false);
+
+    const { GET: pdf } = await routes.jobResume();
+    const r = await pdf(req(`/api/jobs/${q[0]!.id}/resume`), { params: Promise.resolve({ id: q[0]!.id }) });
+    expect(r.headers.get("content-type")).toBe("application/pdf");
+
+    // a new token revokes the old one
+    await tok.POST(req("/api/extension/token", { method: "POST" }));
+    expect((await queue(ext("/api/ext/queue"))).status).toBe(401);
+  });
+
   it("exports jobs to Excel", async () => {
     const { GET } = await routes.exportX();
     const r = await GET();
@@ -370,6 +414,10 @@ describe.skipIf(!mongoUri)("API end-to-end", () => {
     expect(r.status).toBe(404);
     const { GET: list } = await routes.jobs();
     expect((await (await list(req("/api/jobs"))).json()).jobs).toHaveLength(0);
+    const { GET: pack } = await routes.extPack();
+    const otherToken = (await (await (await routes.extToken()).POST(req("/api/extension/token", { method: "POST" }))).json()).token;
+    const leak = await pack(new Request(APP + `/api/ext/jobs/${jobIds[0]}/pack`, { headers: { authorization: `Bearer ${otherToken}` } }), { params: Promise.resolve({ id: jobIds[0]! }) });
+    expect(leak.status).toBe(404);
   });
 
   it("logout revokes the session server-side", async () => {

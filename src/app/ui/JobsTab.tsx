@@ -267,6 +267,7 @@ function JobDrawer({ id, onClose, onStatus, notify }: { id: string | null; onClo
               <Title3 as="h3">Job description</Title3>
               <div className={s.desc}>{job.description || "No description provided by the source."}</div>
               <Caption1>Source: {job.source}. <Link href={job.url} target="_blank" rel="noopener noreferrer">Original listing</Link></Caption1>
+              <Button as="a" href={`/api/jobs/${job.id}/resume`} appearance="secondary" icon={<ArrowDownloadRegular />}>{job.tailored ? "Download tailored resume (PDF)" : "Download resume (PDF)"}</Button>
             </div>
           </>
         )}

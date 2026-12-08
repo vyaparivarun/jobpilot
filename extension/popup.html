@@ -1,0 +1,30 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      body { font: 14px/1.4 "Segoe UI", system-ui, sans-serif; width: 340px; margin: 0; padding: 14px; color: #242424; }
+      h1 { font-size: 16px; margin: 0 0 8px; }
+      input { width: 100%; box-sizing: border-box; padding: 6px; font: inherit; border: 1px solid #d1d1d1; border-radius: 4px; }
+      button { font: inherit; border-radius: 4px; padding: 6px 12px; cursor: pointer; border: 1px solid #0f6cbd; background: #0f6cbd; color: #fff; margin-top: 8px; }
+      .s { color: #616161; font-size: 12px; margin-top: 6px; }
+      ul { list-style: none; padding: 0; margin: 10px 0 0; max-height: 320px; overflow: auto; }
+      li { padding: 6px 0; border-top: 1px solid #eee; }
+      a { color: #0f6cbd; }
+      .hidden { display: none; }
+    </style>
+  </head>
+  <body>
+    <h1>JobPilot</h1>
+    <div id="connect">
+      <div>Paste the token from JobPilot → Profile → Browser extension.</div>
+      <input id="token" type="password" autocomplete="off" placeholder="jpx_…" />
+      <button id="save">Connect</button>
+    </div>
+    <div id="status" class="s"></div>
+    <ul id="queue"></ul>
+    <div id="links" class="s hidden"><a href="#" id="disconnect">Disconnect</a></div>
+    <script src="matcher.js"></script>
+    <script src="popup.js"></script>
+  </body>
+</html>

@@ -66,3 +66,26 @@ export const pipelineJobSchema = z.object({
 });
 export type PipelineJob = z.infer<typeof pipelineJobSchema>;
 
+
+// ----- applicant profile (used by the autofill extension; stored encrypted) -----
+const optUrl = z
+  .string()
+  .trim()
+  .max(300)
+  .refine((u) => u === "" || /^https:\/\/[^\s]+$/.test(u), "must be an https:// link")
+  .default("");
+export const applicantProfileSchema = z.object({
+  phone: text(30).pipe(z.string().regex(/^[+0-9 ()-]*$/, "digits, spaces, + ( ) - only")).default(""),
+  linkedin: optUrl,
+  github: optUrl,
+  portfolio: optUrl,
+  city: text(80).default(""),
+  country: text(80).default(""),
+  currentCompany: text(120).default(""),
+  currentTitle: text(120).default(""),
+  yearsExperience: text(10).default(""),
+  noticePeriod: text(60).default(""),
+  workAuthorization: text(200).default(""),
+  expectedSalary: text(60).default(""),
+});
+export type ApplicantProfile = z.infer<typeof applicantProfileSchema>;

@@ -20,6 +20,9 @@ async function ensureIndexes(db: Db) {
     db.collection("search_candidates").createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
     db.collection("search_candidates").createIndex({ searchId: 1 }),
     db.collection("searches").createIndex({ status: 1, nextRunAt: 1 }),
+    db.collection("ext_tokens").createIndex({ tokenHash: 1 }, { unique: true }),
+    db.collection("ext_tokens").createIndex({ userId: 1 }, { unique: true }),
+    db.collection("applicant_profiles").createIndex({ userId: 1 }, { unique: true }),
   ]);
 }
 

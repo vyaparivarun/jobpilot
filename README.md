@@ -50,6 +50,14 @@ MONGODB_TEST_URI=mongodb://localhost:27017 npm test   # full end-to-end API scen
 
 CI (`.github/workflows/ci.yml`) runs typecheck, all tests against a MongoDB service container, a production build and `npm audit`.
 
+## Autofill extension (free, Chrome)
+
+`extension/` is a Manifest V3 Chrome extension, packed into `public/jobpilot-extension.zip` at build time and offered on the Profile tab. It runs only on Greenhouse, Lever and Ashby application pages. When the user clicks **Fill application** it fetches that job's apply pack (contact details, application details, cover note and a tailored resume PDF built from resume facts only), fills the matching fields, attaches the PDF, and highlights required questions it left for the user. It never clicks Submit. It pairs with the app through a revocable token (`jpx_…`, stored only as a hash). Install with "Load unpacked"; publishing to the Chrome Web Store costs a one-time $5 fee, so it isn't published.
+
+## Daily automatic search
+
+Opted-in users (Preferences → "Search for new jobs automatically every morning", on by default) get a fresh search each morning. The Vercel cron starts it at 07:00 IST and the free GitHub Actions workflow `Daily job search` drives it to completion. Both need the same `CRON_SECRET`: set it in Vercel (Sensitive) and as a GitHub Actions repository secret.
+
 ## Turning on the AI agents (free)
 
 1. Create a free Gemini API key at https://aistudio.google.com/apikey.

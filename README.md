@@ -11,7 +11,7 @@ AI job search copilot. A user uploads a resume and says what they want (job type
 
 ```
 Browser ──► Next.js on Vercel ──► MongoDB Atlas
-  │  POST /api/searches            (users, resumes*, preferences, searches, jobs*, audit, rate_limits)   * = AES-256-GCM encrypted fields
+  │  POST /api/searches            (users, resumes*, filters, searches, jobs*, audit, rate_limits)   * = AES-256-GCM encrypted fields
   │  POST /api/searches/:id/step   (repeated while the tab is open; daily cron resumes the rest)
   ▼
  Search state machine, one lock-protected slice per call (fits Vercel Hobby's 60 s limit)

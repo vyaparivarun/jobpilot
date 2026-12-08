@@ -20,6 +20,8 @@ export async function buildJobsWorkbook(jobs: JobListItem[]): Promise<Buffer> {
     { header: "Location", key: "location", width: 24 },
     { header: "Work mode", key: "remote", width: 11 },
     { header: "Status", key: "status", width: 12 },
+    { header: "Filter", key: "filter", width: 20 },
+    { header: "Found", key: "found", width: 12 },
     { header: "Tailored resume", key: "tailored", width: 15 },
     { header: "Why it matches", key: "reasons", width: 60 },
     { header: "Salary", key: "salary", width: 18 },
@@ -35,6 +37,8 @@ export async function buildJobsWorkbook(jobs: JobListItem[]): Promise<Buffer> {
       location: safeCell(j.location),
       remote: j.remote,
       status: j.status,
+      filter: safeCell(j.filterName ?? ""),
+      found: j.foundAt ? new Date(j.foundAt).toISOString().slice(0, 10) : "",
       tailored: j.hasTailored ? (j.tailoredFlags ? "Needs review" : "Ready") : "",
       reasons: safeCell(j.matchReasons.join("; ")),
       salary: safeCell(j.salary ?? ""),
@@ -47,6 +51,6 @@ export async function buildJobsWorkbook(jobs: JobListItem[]): Promise<Buffer> {
   const header = ws.getRow(1);
   header.font = { bold: true, color: { argb: "FFFFFFFF" } };
   header.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF0F6CBD" } };
-  ws.autoFilter = { from: "A1", to: "L1" };
+  ws.autoFilter = { from: "A1", to: "N1" };
   return Buffer.from(await wb.xlsx.writeBuffer());
 }

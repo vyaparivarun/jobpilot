@@ -7,14 +7,20 @@ declare global {
 }
 
 async function ensureIndexes(db: Db) {
+  // Jobs used to be unique per user; now each filter keeps its own copy. Drop the old index once.
+  await db.collection("jobs").dropIndex("userId_1_fingerprint_1").catch(() => undefined);
   await Promise.all([
     db.collection("users").createIndex({ uidIndex: 1 }, { unique: true }),
     db.collection("resumes").createIndex({ userId: 1 }, { unique: true }),
     db.collection("preferences").createIndex({ userId: 1 }, { unique: true }),
     db.collection("searches").createIndex({ userId: 1, createdAt: -1 }),
-    db.collection("jobs").createIndex({ userId: 1, fingerprint: 1 }, { unique: true }),
+    db.collection("jobs").createIndex({ userId: 1, filterId: 1, fingerprint: 1 }, { unique: true }),
     db.collection("jobs").createIndex({ userId: 1, score: -1 }),
-    db.collection("jobs").createIndex({ searchId: 1 }),
+    db.collection("jobs").createIndex({ userId: 1, filterId: 1, status: 1, score: -1 }),
+    db.collection("jobs").createIndex({ searchIds: 1 }),
+    db.collection("filters").createIndex({ userId: 1, nameKey: 1 }, { unique: true }),
+    db.collection("filters").createIndex({ dailyAutoSearch: 1 }),
+    db.collection("searches").createIndex({ userId: 1, filterId: 1, createdAt: -1 }),
     db.collection("audit").createIndex({ userId: 1, at: -1 }),
     db.collection("rate_limits").createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
     db.collection("search_candidates").createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),

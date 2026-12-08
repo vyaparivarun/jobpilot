@@ -208,11 +208,11 @@ export function dedupe(jobs) {
 }
 
 export const FUNCTION_SYNONYMS = {
-  "product management": ["product manager", "apm", "associate product manager", "product owner", "product lead", "pm "],
+  "product management": ["product manager", "apm", "associate product manager", "product owner", "product lead", "product management", "pm"],
   "product": ["product manager", "apm", "associate product manager", "product owner", "product analyst"],
-  "operations": ["operations", "ops ", "program manager", "business operations", "strategy & operations"],
+  "operations": ["operations", "ops", "program manager", "business operations", "strategy operations"],
   "program management": ["program manager", "tpm", "technical program manager", "project manager"],
-  "data": ["data analyst", "data scientist", "analytics", "business intelligence", "bi "],
+  "data": ["data analyst", "data scientist", "analytics", "business intelligence", "bi"],
   "engineering": ["engineer", "developer", "sde", "software"],
   "marketing": ["marketing", "growth", "brand", "performance marketing"],
   "sales": ["sales", "account executive", "business development", "bdr", "sdr"],
@@ -223,79 +223,212 @@ export function functionTerms(fn) {
   const key = normText(fn);
   const terms = new Set([key]);
   for (const k of Object.keys(FUNCTION_SYNONYMS)) {
-    if (key.includes(k) || k.includes(key)) FUNCTION_SYNONYMS[k].forEach((t) => terms.add(t.trim()));
+    if (key.includes(k) || k.includes(key)) FUNCTION_SYNONYMS[k].forEach((t) => terms.add(normText(t)));
   }
   return Array.from(terms).filter(Boolean);
 }
 
+/** Whole-word phrase match on normalised text ("pm" must not match "development"). */
+export function hasPhrase(text, phrase) {
+  const p = normText(phrase);
+  if (!p) return false;
+  return (" " + normText(text) + " ").includes(" " + p + " ");
+}
+
 const SENIORITY_WORDS = {
-  entry: { good: ["associate", "junior", "entry", "graduate", "apm", " i "], bad: ["senior", "staff", "principal", "director", "head", "vp", "lead"] },
-  associate: { good: ["associate", "apm", " ii ", "product manager"], bad: ["staff", "principal", "director", "head of", "vp", "vice president"] },
-  mid: { good: ["manager", " ii ", " iii "], bad: ["intern", "director", "vp", "principal"] },
-  senior: { good: ["senior", "sr", "lead"], bad: ["intern", "junior", "associate", "entry"] },
-  lead: { good: ["lead", "principal", "staff", "head", "director"], bad: ["intern", "junior", "associate"] },
+  entry: { good: ["associate", "junior", "jr", "entry level", "graduate", "apm", "intern", "i"], bad: ["senior", "sr", "staff", "principal", "director", "head", "vp", "vice president", "lead", "group", "chief", "manager ii", "ii", "iii"] },
+  associate: { good: ["associate", "apm", "junior", "ii"], bad: ["senior", "sr", "staff", "principal", "director", "head", "vp", "vice president", "lead", "group", "chief", "iii", "iv"] },
+  mid: { good: ["ii", "iii"], bad: ["intern", "director", "vp", "vice president", "principal", "chief", "head", "associate", "junior", "entry level"] },
+  senior: { good: ["senior", "sr", "lead", "iii"], bad: ["intern", "junior", "jr", "associate", "entry level", "apm"] },
+  lead: { good: ["lead", "principal", "staff", "head", "director", "group"], bad: ["intern", "junior", "jr", "associate", "entry level", "apm"] },
 };
 
-export function locationMatches(jobLoc, remote, prefs) {
-  const jl = normText(jobLoc);
-  if (prefs.remote === "remote") return remote === "remote";
-  const locs = (prefs.locations || []).map(normText);
-  const hit = locs.some((l) => l && (jl.includes(l) || (l === "delhi" && /gurgaon|gurugram|noida|ncr|new delhi/.test(jl)) || (l === "ncr" && /delhi|gurgaon|gurugram|noida/.test(jl))));
-  if (prefs.remote === "onsite") return hit;
-  if (prefs.remote === "hybrid") return hit && remote !== "remote" ? true : hit;
-  return hit || remote === "remote";
+// ---------- Locations ----------
+const METROS = [
+  ["delhi", "new delhi", "delhi ncr", "ncr", "noida", "greater noida", "gurgaon", "gurugram", "ghaziabad", "faridabad"],
+  ["mumbai", "navi mumbai", "thane", "bombay"],
+  ["bangalore", "bengaluru"],
+  ["hyderabad", "secunderabad"],
+  ["chennai", "madras"],
+  ["kolkata", "calcutta"],
+  ["pune"],
+  ["chandigarh", "mohali", "panchkula"],
+];
+const INDIA_CITIES = ["ahmedabad", "jaipur", "kochi", "cochin", "indore", "coimbatore", "thiruvananthapuram", "trivandrum", "lucknow", "bhubaneswar", "vadodara", "nagpur", "visakhapatnam", "surat", "mysore", "mysuru", "goa"].concat(...METROS);
+
+/** Country -> words that identify it in a job location. Regions count as allowed for their members. */
+const COUNTRIES = {
+  india: { words: ["india", "in"].concat(INDIA_CITIES), regions: ["apac", "asia", "asia pacific", "south asia"] },
+  us: { words: ["us", "usa", "united states", "united states of america", "america", "san francisco", "new york", "nyc", "seattle", "austin", "boston", "chicago", "los angeles", "phoenix", "denver", "atlanta"], regions: ["americas", "north america", "na"] },
+  canada: { words: ["canada", "toronto", "vancouver", "montreal"], regions: ["americas", "north america", "na"] },
+  uk: { words: ["uk", "united kingdom", "england", "london", "great britain", "gb", "scotland"], regions: ["europe", "emea", "eu"] },
+  germany: { words: ["germany", "berlin", "munich"], regions: ["europe", "emea", "eu", "dach"] },
+  france: { words: ["france", "paris"], regions: ["europe", "emea", "eu"] },
+  spain: { words: ["spain", "madrid", "barcelona"], regions: ["europe", "emea", "eu"] },
+  netherlands: { words: ["netherlands", "amsterdam"], regions: ["europe", "emea", "eu"] },
+  ireland: { words: ["ireland", "dublin"], regions: ["europe", "emea", "eu"] },
+  poland: { words: ["poland", "warsaw", "krakow"], regions: ["europe", "emea", "eu"] },
+  portugal: { words: ["portugal", "lisbon"], regions: ["europe", "emea", "eu"] },
+  brazil: { words: ["brazil", "sao paulo"], regions: ["latam", "latin america", "americas", "south america"] },
+  mexico: { words: ["mexico"], regions: ["latam", "latin america", "americas"] },
+  australia: { words: ["australia", "sydney", "melbourne"], regions: ["apac", "anz"] },
+  singapore: { words: ["singapore"], regions: ["apac", "asia", "asia pacific", "sea"] },
+  philippines: { words: ["philippines", "manila"], regions: ["apac", "asia", "sea"] },
+  japan: { words: ["japan", "tokyo"], regions: ["apac", "asia"] },
+  uae: { words: ["uae", "united arab emirates", "dubai", "abu dhabi"], regions: ["emea", "middle east", "mena"] },
+  israel: { words: ["israel", "tel aviv"], regions: ["emea", "middle east"] },
+};
+const WORLDWIDE = ["anywhere", "worldwide", "global", "world", "anywhere in the world", "international", "earth"];
+// Two-letter words that are too ambiguous to read as a country unless they stand alone.
+const AMBIGUOUS = new Set(["in", "us", "na", "gb", "eu", "sea"]);
+
+function countriesIn(jobLoc) {
+  const parts = String(jobLoc || "")
+    .toLowerCase()
+    .split(/[,;()\-–/|·]+/)
+    .map((s) => normText(s).replace(/\b(remote|only|based|eligible|hybrid|onsite|on site|office)\b/g, " ").replace(/\s+/g, " ").trim())
+    .filter(Boolean);
+  const found = new Set();
+  const regions = new Set();
+  const all = normText(jobLoc);
+  for (const [c, def] of Object.entries(COUNTRIES)) {
+    for (const w of def.words) {
+      if (AMBIGUOUS.has(w) ? parts.includes(w) : hasPhrase(all, w)) { found.add(c); break; }
+    }
+  }
+  const regionWords = new Set(Object.values(COUNTRIES).flatMap((d) => d.regions));
+  for (const r of regionWords) if (AMBIGUOUS.has(r) ? parts.includes(r) : hasPhrase(all, r)) regions.add(r);
+  return { countries: found, regions, worldwide: WORLDWIDE.some((w) => hasPhrase(all, w)) };
+}
+
+/** Expands the user's locations: "Noida" also means Delhi NCR; the country is inferred when known. */
+export function userGeo(prefs) {
+  const locs = (prefs.locations || []).map(normText).filter(Boolean);
+  const cities = new Set();
+  const countries = new Set();
+  for (const l of locs) {
+    const metro = METROS.find((m) => m.some((c) => l === c || hasPhrase(l, c)));
+    if (metro) metro.forEach((c) => cities.add(c));
+    else if (!Object.keys(COUNTRIES).includes(l) && !Object.values(COUNTRIES).some((d) => d.words.includes(l) && l.length <= 3)) cities.add(l);
+    for (const [c, def] of Object.entries(COUNTRIES)) {
+      if (l === c || def.words.some((w) => !AMBIGUOUS.has(w) && (l === w || hasPhrase(l, w)))) countries.add(c);
+    }
+    if (l === "remote" || l === "anywhere") cities.delete(l);
+  }
+  for (const c of countries) cities.delete(c);
+  return { cities: Array.from(cities), countries: Array.from(countries) };
 }
 
 /**
- * Transparent 0-100 heuristic used to pre-rank before the LLM Matcher agent.
- * Weights: function/title 35, seniority 15, location/remote 20, resume keyword overlap 20, recency 10.
+ * Where a job sits relative to the user.
+ * city: in one of their cities (or the same metro), country: elsewhere in their country,
+ * remote: remote and open to their country, none: anywhere else (including "Remote, US only").
+ */
+export function locationFit(job, prefs) {
+  const geo = userGeo(prefs);
+  const jl = String(job.location || "");
+  const isRemote = job.remote === "remote" || /\b(remote|anywhere|worldwide|work from home|wfh|distributed)\b/i.test(jl);
+  const cityHit = geo.cities.some((c) => hasPhrase(jl, c));
+  const where = countriesIn(jl);
+  const inCountry = geo.countries.some((c) => where.countries.has(c));
+  const regionOk = geo.countries.some((c) => (COUNTRIES[c]?.regions || []).some((r) => where.regions.has(r)));
+  const foreignOnly = where.countries.size > 0 && !inCountry && !regionOk;
+  const remoteOpen = isRemote && !foreignOnly && (where.worldwide || inCountry || regionOk || where.countries.size === 0 && where.regions.size === 0 || geo.countries.length === 0);
+
+  const mode = prefs.remote || "any";
+  if (mode === "remote") return remoteOpen ? "remote" : "none";
+  if (cityHit && !(mode === "onsite" && isRemote && !cityHit)) return "city";
+  if (mode === "onsite") return inCountry && !isRemote ? "country" : "none";
+  if (inCountry && !isRemote) return "country";
+  if (remoteOpen) return "remote";
+  return "none";
+}
+
+/** Kept for callers that only need yes/no. */
+export function locationMatches(jobLoc, remote, prefs) {
+  return locationFit({ location: jobLoc, remote }, prefs) !== "none";
+}
+
+const JOB_TYPE_WORDS = { internship: ["intern", "internship"], contract: ["contract", "contractor", "freelance", "temporary", "temp"], "part-time": ["part time", "part-time"] };
+
+/**
+ * Transparent 0-100 heuristic used when no AI is available and to pre-rank before the Match Analyst.
+ * The title must match the function and the location must fit, otherwise the job is excluded.
+ * Weights: title 40, seniority 15, location 25, resume overlap 12, recency 8, target company +10.
  */
 export function heuristicScore(j, prefs, resumeKeywords) {
-  const title = " " + normText(j.title) + " ";
+  const title = j.title || "";
   const desc = normText(j.description);
-  let score = 0;
   const reasons = [];
+  const out = (score, excluded) => ({ score: Math.max(0, Math.min(100, Math.round(score))), reasons, excluded: Boolean(excluded) });
 
-  const terms = functionTerms(prefs.function).concat((prefs.brief || "").length ? [] : []);
-  if (terms.some((t) => title.includes(t))) { score += 35; reasons.push("Title matches " + prefs.function); }
-  else if (terms.some((t) => desc.includes(t))) { score += 12; }
+  const terms = functionTerms(prefs.function);
+  const titleHit = terms.find((t) => hasPhrase(title, t));
+  if (!titleHit) return out(0, true);
+  let score = 40;
+  reasons.push("Title matches " + prefs.function);
 
   const sw = SENIORITY_WORDS[prefs.seniority || "associate"];
   if (sw) {
-    if (sw.bad.some((w) => title.includes(w))) score -= 15;
-    else { score += sw.good.some((w) => title.includes(w)) ? 15 : 8; }
+    const bad = sw.bad.find((w) => hasPhrase(title, w));
+    if (bad) { score -= 25; reasons.push("Seniority looks different from " + (prefs.seniority || "associate")); }
+    else score += sw.good.some((w) => hasPhrase(title, w)) ? 15 : 9;
   }
 
-  if (locationMatches(j.location, j.remote, prefs)) { score += 20; reasons.push("Location fits (" + (j.location || j.remote) + ")"); }
-  else score -= 20;
+  const fit = locationFit(j, prefs);
+  if (fit === "none") return out(0, true);
+  if (fit === "city") { score += 25; reasons.push("In your city (" + (j.location || "").slice(0, 60) + ")"); }
+  else if (fit === "remote") { score += 20; reasons.push("Remote, open to your location" + (j.location ? " (" + j.location.slice(0, 50) + ")" : "")); }
+  else { score += 12; reasons.push("In your country, another city (" + (j.location || "").slice(0, 50) + ")"); }
 
-  const kws = (resumeKeywords || []).map(normText).filter((k) => k.length > 2);
+  const kws = Array.from(new Set((resumeKeywords || []).map(normText).filter((k) => k.length > 1)));
   if (kws.length) {
-    const hits = kws.filter((k) => desc.includes(k));
-    score += Math.round(20 * Math.min(1, hits.length / Math.max(6, kws.length * 0.35)));
-    if (hits.length) reasons.push("Mentions your skills: " + hits.slice(0, 4).join(", "));
+    const hits = kws.filter((k) => hasPhrase(desc, k));
+    score += Math.round(12 * Math.min(1, hits.length / Math.max(5, kws.length * 0.3)));
+    if (hits.length) reasons.push("Mentions your skills: " + hits.slice(0, 5).join(", "));
   }
 
   if (j.postedAt) {
     const days = (Date.now() - new Date(j.postedAt).getTime()) / 86400000;
-    score += days <= 7 ? 10 : days <= 21 ? 6 : days <= 45 ? 3 : 0;
+    score += days <= 7 ? 8 : days <= 21 ? 5 : days <= 45 ? 2 : 0;
   }
 
+  const wantType = prefs.jobType || "full-time";
+  for (const [type, words] of Object.entries(JOB_TYPE_WORDS)) {
+    const says = words.some((w) => hasPhrase(title, w));
+    if (says && type !== wantType) score -= 30;
+  }
+
+  if ((prefs.targetCompanies || []).map(normText).includes(normText(j.company))) { score += 10; reasons.push("Target company"); }
+
   const ex = (prefs.excludeKeywords || []).map(normText).filter(Boolean);
-  if (ex.some((k) => title.includes(k) || desc.includes(k))) score = Math.min(score, 5);
+  if (ex.some((k) => hasPhrase(title, k) || hasPhrase(desc, k))) return out(Math.min(score, 5), true);
 
-  const inds = (prefs.targetCompanies || []).map(normText);
-  if (inds.includes(normText(j.company))) { score += 5; reasons.push("Target company"); }
+  return out(score, false);
+}
 
-  return { score: Math.max(0, Math.min(100, score)), reasons: reasons };
+/** Same role posted for several places or by several feeds: keep the best-scoring copy. */
+function roleKey(j) {
+  const t = normText(j.title).replace(/\b(sr|senior|remote|eligible|hybrid)\b/g, " ").replace(/\s+/g, " ").trim();
+  return normText(j.company) + "|" + t;
 }
 
 export function rankJobs(jobs, prefs, resumeKeywords, limit) {
-  return dedupe(jobs)
-    .map((j) => { const r = heuristicScore(j, prefs, resumeKeywords); return Object.assign({}, j, { heuristic: r.score, heuristicReasons: r.reasons }); })
-    .filter((j) => j.heuristic >= 30)
-    .sort((a, b) => b.heuristic - a.heuristic)
-    .slice(0, limit || 60);
+  const scored = dedupe(jobs)
+    .map((j) => { const r = heuristicScore(j, prefs, resumeKeywords); return Object.assign({}, j, { heuristic: r.score, heuristicReasons: r.reasons, excluded: r.excluded }); })
+    .filter((j) => !j.excluded && j.heuristic >= 30)
+    .sort((a, b) => b.heuristic - a.heuristic);
+  const seen = new Set();
+  const out = [];
+  for (const j of scored) {
+    const k = roleKey(j);
+    if (seen.has(k)) continue;
+    seen.add(k);
+    const { excluded, ...rest } = j;
+    out.push(rest);
+    if (out.length >= (limit || 60)) break;
+  }
+  return out;
 }
 
 /** Fallback query plan if the Query Planner agent is unavailable. */

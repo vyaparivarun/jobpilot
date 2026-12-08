@@ -10,16 +10,29 @@ export interface Preferences {
   excludeKeywords: string[];
   dailyAutoSearch: boolean;
 }
+export interface Filter extends Preferences { id: string; name: string; createdAt: string; updatedAt: string; lastRunAt?: string; lastSearchId?: string }
 export interface ResumeMeta { fileName: string; size: number; lineCount: number; uploadedAt: string; lines: string[] }
 export type SearchStage = "profile" | "plan" | "fetch" | "rank" | "tailor" | "finalize" | "done";
-export interface Search { id: string; status: "queued" | "running" | "completed" | "failed"; stage?: SearchStage; createdAt: string; stats: Record<string, number>; error?: string; nextRunAt?: string }
-export interface Me { profile: { name: string; email: string }; resume: ResumeMeta | null; preferences: Preferences | null; searches: Search[] }
+export interface Search {
+  id: string; filterId?: string; filterName?: string; trigger?: string;
+  status: "queued" | "running" | "completed" | "failed"; stage?: SearchStage; createdAt: string; finishedAt?: string;
+  stats: Record<string, number>; error?: string; nextRunAt?: string;
+}
+export interface Me {
+  profile: { name: string; email: string };
+  resume: ResumeMeta | null;
+  filters: Filter[];
+  searches: Search[];
+  stats: Record<string, Record<string, number>>;
+  ai: boolean;
+}
 export interface JobItem {
   id: string; title: string; company: string; location: string; remote: string; url: string; applyUrl: string; source: string;
   score: number; status: string; postedAt?: string; hasTailored: boolean; tailoredFlags: number; matchReasons: string[]; salary?: string;
+  filterId?: string; filterName: string; firstSearchId?: string; searchIds: string[]; foundAt: string;
 }
 export interface DiffPart { value: string; added?: boolean; removed?: boolean }
-export interface JobDetail extends JobItem {
+export interface JobDetail extends Omit<JobItem, "filterName" | "searchIds" | "foundAt"> {
   description: string; gaps: string[];
   tailored: null | {
     summary: string; coverNote: string;
@@ -28,3 +41,4 @@ export interface JobDetail extends JobItem {
     factCheck?: { passed: boolean; issues: string[] };
   };
 }
+export type Notify = (message: string, intent?: "success" | "error") => void;

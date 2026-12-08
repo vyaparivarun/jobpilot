@@ -2,14 +2,16 @@ import { requireSession } from "@/lib/auth";
 import { listJobs } from "@/lib/repo";
 import { handler } from "@/lib/http";
 import { rateLimit } from "@/lib/rateLimit";
+import { jobQuerySchema } from "@/lib/validation";
 import { buildJobsWorkbook } from "@/lib/excel";
 
 export const runtime = "nodejs";
 
-export const GET = handler(async () => {
+export const GET = handler(async (req: Request) => {
   const s = await requireSession();
   await rateLimit("api", s.userId);
-  const buf = await buildJobsWorkbook(await listJobs(s.userId, { limit: 500 }));
+  const params = jobQuerySchema.parse(Object.fromEntries(new URL(req.url).searchParams));
+  const buf = await buildJobsWorkbook(await listJobs(s.userId, { ...params, limit: 1000 }));
   return new Response(new Uint8Array(buf), {
     headers: {
       "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

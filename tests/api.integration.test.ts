@@ -32,7 +32,9 @@ const routes = {
   logout: () => import("@/app/api/auth/logout/route"),
   me: () => import("@/app/api/me/route"),
   resume: () => import("@/app/api/resume/route"),
-  prefs: () => import("@/app/api/preferences/route"),
+  filters: () => import("@/app/api/filters/route"),
+  filter: () => import("@/app/api/filters/[id]/route"),
+  filterClear: () => import("@/app/api/filters/[id]/clear/route"),
   searches: () => import("@/app/api/searches/route"),
   jobs: () => import("@/app/api/jobs/route"),
   job: () => import("@/app/api/jobs/[id]/route"),
@@ -120,6 +122,7 @@ function fakeAgents() {
 
 describe.skipIf(!mongoUri)("API end-to-end", () => {
   let searchId = "";
+  let filterA = "";
   let jobIds: string[] = [];
   let userA = "";
 
@@ -178,9 +181,9 @@ describe.skipIf(!mongoUri)("API end-to-end", () => {
     expect((await GET()).status).toBe(200);
   });
 
-  it("refuses to search before resume and preferences exist", async () => {
+  it("refuses to search before a resume and a filter exist", async () => {
     const { POST } = await routes.searches();
-    const r = await POST(req("/api/searches", { method: "POST" }));
+    const r = await POST(req("/api/searches", { method: "POST", json: { all: true } }));
     expect(r.status).toBe(400);
   });
 
@@ -210,20 +213,30 @@ describe.skipIf(!mongoUri)("API end-to-end", () => {
     expect((await POST(req("/api/resume", { method: "POST", body: fd }))).status).toBe(415);
   });
 
-  it("saves preferences with validation", async () => {
-    const { PUT } = await routes.prefs();
-    const bad = await PUT(req("/api/preferences", { method: "PUT", json: { jobType: "full-time", function: "", locations: [], remote: "any" } }));
+  it("saves named search filters with validation", async () => {
+    const { POST, GET } = await routes.filters();
+    const bad = await POST(req("/api/filters", { method: "POST", json: { name: "x", jobType: "full-time", function: "", locations: [], remote: "any" } }));
     expect(bad.status).toBe(400);
-    const ok = await PUT(req("/api/preferences", { method: "PUT", json: { jobType: "full-time", function: "Product Management", locations: ["Delhi"], remote: "any", brief: "APM in fintech" } }));
-    expect(ok.status).toBe(200);
+    const ok = await POST(req("/api/filters", { method: "POST", json: { name: "APM Delhi", jobType: "full-time", function: "Product Management", locations: ["Delhi"], remote: "any", brief: "APM in fintech" } }));
+    expect(ok.status).toBe(201);
+    filterA = (await ok.json()).filter.id;
+    const dup = await POST(req("/api/filters", { method: "POST", json: { name: "apm delhi", jobType: "full-time", function: "Product Management", locations: ["Delhi"], remote: "any" } }));
+    expect(dup.status).toBe(409);
+    const list = (await (await GET()).json()).filters;
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ name: "APM Delhi", brief: "APM in fintech", dailyAutoSearch: true });
+    const { getDb } = await import("@/lib/db");
+    expect(JSON.stringify(await (await getDb()).collection("filters").findOne({}))).not.toContain("APM in fintech"); // brief is encrypted
   });
 
-  it("starts a search and refuses a second concurrent one", async () => {
+  it("starts a search for a filter and refuses a second concurrent one for the same filter", async () => {
     const { POST } = await routes.searches();
-    const r = await POST(req("/api/searches", { method: "POST" }));
+    expect((await POST(req("/api/searches", { method: "POST", json: { filterId: "0".repeat(24) } }))).status).toBe(404);
+    const r = await POST(req("/api/searches", { method: "POST", json: { filterId: filterA } }));
     expect(r.status).toBe(202);
     searchId = (await r.json()).searchId;
-    expect((await POST(req("/api/searches", { method: "POST" }))).status).toBe(409);
+    expect((await POST(req("/api/searches", { method: "POST", json: { filterId: filterA } }))).status).toBe(409);
+    expect((await POST(req("/api/searches", { method: "POST", json: { all: true } }))).status).toBe(409);
   });
 
   it("runs the agent pipeline in steps, waits out a rate limit, and fact-checks tailoring", async () => {
@@ -258,8 +271,12 @@ describe.skipIf(!mongoUri)("API end-to-end", () => {
     }
 
     const { GET } = await routes.jobs();
-    const list = (await (await GET(req("/api/jobs?status=new"))).json()).jobs;
+    const res = await (await GET(req("/api/jobs?status=new"))).json();
+    const list = res.jobs;
     expect(list.length).toBeGreaterThanOrEqual(5);
+    expect(res.counts.new).toBe(list.length);
+    expect(list[0]).toMatchObject({ filterId: filterA, filterName: "APM Delhi", firstSearchId: searchId, searchIds: [searchId] });
+    expect((await (await GET(req(`/api/jobs?status=new&searchId=${searchId}`))).json()).jobs).toHaveLength(list.length);
     expect(list[0].score).toBeGreaterThanOrEqual(list[1].score);
     jobIds = list.map((j: { id: string }) => j.id);
     expect(list.filter((j: { tailoredFlags: number }) => j.tailoredFlags > 0)).toHaveLength(1);
@@ -285,16 +302,65 @@ describe.skipIf(!mongoUri)("API end-to-end", () => {
       const { advanceSearch } = await import("@/lib/pipeline");
       const db = await getDb();
       const owner = ((await db.collection("resumes").findOne({}))!.userId as InstanceType<typeof ObjectId>).toHexString();
-      const id = await createSearch(owner);
+      const id = await createSearch(owner, filterA);
       await expect(advanceSearch(id, { userId: new ObjectId().toHexString() })).rejects.toMatchObject({ status: 404 });
       const r = await advanceSearch(id, { userId: owner, budgetMs: 30_000 });
       expect(r.status).toBe("completed");
       expect(r.stats.ai).toBe(0);
       expect(r.stats.tailored ?? 0).toBe(0);
       expect(r.stats.stored, JSON.stringify(r.stats)).toBeGreaterThan(0);
+      expect(r.stats.newJobs).toBe(0); // same filter, same jobs: nothing new, and no duplicates
+      const job = await db.collection("jobs").findOne({ filterId: new ObjectId(filterA) });
+      expect(job!.searchIds.map(String)).toContain(id);
+      expect(await db.collection("jobs").countDocuments({})).toBe(r.stats.stored);
     } finally {
       fetchSpy.mockRestore();
       if (saved !== undefined) process.env.GEMINI_API_KEY = saved;
+    }
+  });
+
+  it("keeps each filter's jobs separate, clears stale matches on edit, and deletes a filter's matches", async () => {
+    const fetchSpy = fakeJobBoards();
+    setLlmForTests(null);
+    try {
+      const { POST } = await routes.filters();
+      const b = (await (await POST(req("/api/filters", { method: "POST", json: { name: "Gurugram PM", jobType: "full-time", function: "Product Management", locations: ["Gurugram"], remote: "any", dailyAutoSearch: false } }))).json()).filter;
+      const { advanceSearch } = await import("@/lib/pipeline");
+      const { POST: start } = await routes.searches();
+      const sid = (await (await start(req("/api/searches", { method: "POST", json: { filterId: b.id } }))).json()).searchId;
+      const done = await advanceSearch(sid, { budgetMs: 30_000 });
+      expect(done.status).toBe("completed");
+      expect(done.stats.newJobs).toBeGreaterThan(0);
+
+      const { GET } = await routes.jobs();
+      const onlyB = (await (await GET(req(`/api/jobs?filterId=${b.id}`))).json()).jobs as { filterId: string; filterName: string }[];
+      expect(onlyB.length).toBe(done.stats.stored);
+      expect(onlyB.every((j) => j.filterId === b.id && j.filterName === "Gurugram PM")).toBe(true);
+      const onlyA = (await (await GET(req(`/api/jobs?filterId=${filterA}`))).json()).jobs as { filterId: string }[];
+      expect(onlyA.every((j) => j.filterId === filterA)).toBe(true);
+      expect((await (await GET(req(`/api/jobs?filterId=${b.id}&q=zzz-no-match`))).json()).jobs).toHaveLength(0);
+
+      // bulk shortlist one, then change the criteria: untouched matches go, the shortlisted one stays
+      const { PATCH } = await routes.jobs();
+      const ids = (onlyB as unknown as { id: string }[]).map((j) => j.id);
+      expect((await (await PATCH(req("/api/jobs", { method: "PATCH", json: { jobIds: [ids[0]], status: "shortlisted" } }))).json()).updated).toBe(1);
+      const { PUT, DELETE } = await routes.filter();
+      const ctx = { params: Promise.resolve({ id: b.id }) };
+      const renamed = await (await PUT(req(`/api/filters/${b.id}`, { method: "PUT", json: { ...b, name: "Gurugram PM 2" } }), ctx)).json();
+      expect(renamed).toMatchObject({ criteriaChanged: false, cleared: 0 });
+      const edited = await (await PUT(req(`/api/filters/${b.id}`, { method: "PUT", json: { ...b, name: "Gurugram PM 2", seniority: "mid" } }), { params: Promise.resolve({ id: b.id }) })).json();
+      expect(edited).toMatchObject({ criteriaChanged: true, cleared: ids.length - 1 });
+      expect((await (await GET(req(`/api/jobs?filterId=${b.id}`))).json()).jobs).toHaveLength(1);
+
+      const { POST: clear } = await routes.filterClear();
+      expect(await (await clear(req(`/api/filters/${b.id}/clear`, { method: "POST" }), { params: Promise.resolve({ id: b.id }) })).json()).toEqual({ cleared: 0 });
+
+      const { getDb } = await import("@/lib/db");
+      expect((await DELETE(req(`/api/filters/${b.id}`, { method: "DELETE" }), { params: Promise.resolve({ id: b.id }) })).status).toBe(200);
+      expect(await (await getDb()).collection("jobs").countDocuments({ filterId: new (await import("mongodb")).ObjectId(b.id) })).toBe(0);
+      expect(await (await getDb()).collection("searches").countDocuments({ _id: new (await import("mongodb")).ObjectId(sid) })).toBe(0);
+    } finally {
+      fetchSpy.mockRestore();
     }
   });
 
@@ -313,6 +379,7 @@ describe.skipIf(!mongoUri)("API end-to-end", () => {
       const { getDb } = await import("@/lib/db");
       const db = await getDb();
       await db.collection("searches").updateMany({}, { $set: { createdAt: new Date(Date.now() - 2 * 86400000) } });
+      await db.collection("filters").updateMany({}, { $set: { lastRunAt: new Date(Date.now() - 2 * 86400000) } });
       const fetchSpy = fakeJobBoards();
       setLlmForTests(null);
       try {
@@ -325,9 +392,10 @@ describe.skipIf(!mongoUri)("API end-to-end", () => {
         expect((await (await GET(new Request(APP + "/api/cron/advance?start=1", auth))).json()).started).toBe(0);
         // opting out stops it
         await db.collection("searches").updateMany({}, { $set: { createdAt: new Date(Date.now() - 2 * 86400000) } });
-        await db.collection("preferences").updateMany({}, { $set: { dailyAutoSearch: false } });
+        await db.collection("filters").updateMany({}, { $set: { lastRunAt: new Date(Date.now() - 2 * 86400000) } });
+        await db.collection("filters").updateMany({}, { $set: { dailyAutoSearch: false } });
         expect((await (await GET(new Request(APP + "/api/cron/advance?start=1", auth))).json()).started).toBe(0);
-        await db.collection("preferences").updateMany({}, { $unset: { dailyAutoSearch: "" } });
+        await db.collection("filters").updateMany({}, { $unset: { dailyAutoSearch: "" } });
       } finally {
         fetchSpy.mockRestore();
       }
@@ -402,7 +470,7 @@ describe.skipIf(!mongoUri)("API end-to-end", () => {
 
   it("exports jobs to Excel", async () => {
     const { GET } = await routes.exportX();
-    const r = await GET();
+    const r = await GET(req(`/api/jobs/export?filterId=${filterA}`));
     expect(r.headers.get("content-type")).toContain("spreadsheetml");
     expect((await r.arrayBuffer()).byteLength).toBeGreaterThan(1000);
   });
@@ -414,10 +482,38 @@ describe.skipIf(!mongoUri)("API end-to-end", () => {
     expect(r.status).toBe(404);
     const { GET: list } = await routes.jobs();
     expect((await (await list(req("/api/jobs"))).json()).jobs).toHaveLength(0);
+    expect((await (await list(req(`/api/jobs?filterId=${filterA}`))).json()).jobs).toHaveLength(0);
+    const { GET: getFilter, DELETE: delFilter } = await routes.filter();
+    expect((await getFilter(req(`/api/filters/${filterA}`), { params: Promise.resolve({ id: filterA }) })).status).toBe(404);
+    expect((await delFilter(req(`/api/filters/${filterA}`, { method: "DELETE" }), { params: Promise.resolve({ id: filterA }) })).status).toBe(404);
+    const { PATCH: bulk } = await routes.jobs();
+    expect((await (await bulk(req("/api/jobs", { method: "PATCH", json: { jobIds: [jobIds[0]], status: "dismissed" } }))).json()).updated).toBe(0);
     const { GET: pack } = await routes.extPack();
     const otherToken = (await (await (await routes.extToken()).POST(req("/api/extension/token", { method: "POST" }))).json()).token;
     const leak = await pack(new Request(APP + `/api/ext/jobs/${jobIds[0]}/pack`, { headers: { authorization: `Bearer ${otherToken}` } }), { params: Promise.resolve({ id: jobIds[0]! }) });
     expect(leak.status).toBe(404);
+  });
+
+  it("moves a pre-filter account's preferences and jobs into a filter named My search", async () => {
+    await signIn("legacy@example.com", "uid-legacy");
+    const { getDb } = await import("@/lib/db");
+    const { blindIndex, encryptString } = await import("@/lib/crypto");
+    const db = await getDb();
+    const user = await db.collection("users").findOne({ uidIndex: blindIndex("google:uid-legacy") });
+    const { ObjectId } = await import("mongodb");
+    const oldSearch = new ObjectId();
+    await db.collection("preferences").insertOne({ userId: user!._id, jobType: "full-time", function: "Product Management", seniority: "associate", locations: ["Noida"], remote: "any", industries: [], targetCompanies: [], excludeKeywords: [], briefEnc: encryptString("old brief") });
+    await db.collection("searches").insertOne({ _id: oldSearch, userId: user!._id, status: "completed", stats: { stored: 1 }, createdAt: new Date() });
+    await db.collection("jobs").insertOne({ userId: user!._id, fingerprint: "legacy-fp", searchId: oldSearch, title: "APM", company: "Old Co", status: "approved", score: 70, url: "https://x", createdAt: new Date() });
+    const { GET } = await routes.filters();
+    const filters = (await (await GET()).json()).filters;
+    expect(filters).toHaveLength(1);
+    expect(filters[0]).toMatchObject({ name: "My search", locations: ["Noida"], brief: "old brief", lastSearchId: oldSearch.toHexString() });
+    const job = await db.collection("jobs").findOne({ fingerprint: "legacy-fp" });
+    expect(String(job!.filterId)).toBe(filters[0].id);
+    expect(job!.searchIds.map(String)).toEqual([oldSearch.toHexString()]);
+    expect(await db.collection("preferences").countDocuments({ userId: user!._id })).toBe(0);
+    expect((await (await GET()).json()).filters).toHaveLength(1); // runs once
   });
 
   it("logout revokes the session server-side", async () => {

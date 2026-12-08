@@ -17,7 +17,7 @@
 import { ObjectId, type Document, type WithId } from "mongodb";
 import { getDb } from "./db";
 import { decryptString, encryptString } from "./crypto";
-import { audit, attachTailored, createSearch, findJobByFingerprint, getPreferences, getResumeLines, searchView, storeJobs, type TailoredInput } from "./repo";
+import { audit, attachTailored, createSearch, findJobByFingerprint, getResumeLines, listFilters, searchView, storeJobs, type TailoredInput } from "./repo";
 import { getLlm, LlmRateLimited, type Llm } from "./agents/llm";
 import { factChecker, matchAnalyst, resumeAnalyst, resumeTailor, searchStrategist, type Profile, type SearchPlan, type Tailored } from "./agents/agents";
 import { fetchSource, planRequests, type NormalizedJob, type SourceKeys } from "./jobs/sources";
@@ -51,6 +51,7 @@ interface State {
 
 interface Ctx {
   userId: ObjectId;
+  filterId: ObjectId;
   searchId: ObjectId;
   prefs: Preferences;
   lines: string[];
@@ -61,12 +62,28 @@ interface Ctx {
 type Stats = Record<string, number>;
 type UnitResult = { stage: Stage; state: State; stats: Stats; status?: "completed" | "failed"; error?: string };
 
-const STOPWORDS = new Set(["The", "And", "For", "With", "From", "Led", "Managed", "Built", "Worked", "Page", "Present", "Team", "Teams"]);
+// Words that start resume lines or name roles and dates; they say nothing about skills.
+const STOPWORDS = new Set(
+  (
+    "The And For With From Led Managed Built Worked Page Present Team Teams Manager Management Associate Senior Junior Lead Specialist " +
+    "Analyst Executive Program Project Business Remote Office Company Role Roles Responsible Responsibilities Experience Skills Summary " +
+    "Education Certifications Achievements Projects Key Over Across Into Under Through About Using Drove Owned Created Designed Delivered " +
+    "Improved Increased Reduced Developed Launched Partnered Collaborated Handled Supported Ensured Achieved Implemented Identified " +
+    "Jan Feb Mar Apr May Jun Jul Aug Sep Sept Oct Nov Dec January February March April June July August September October November December " +
+    "India Delhi New Noida Gurgaon Gurugram Bangalore Bengaluru Mumbai Pune Hyderabad Chennai Kolkata Current Till Date Now Year Years Months"
+  ).split(" "),
+);
 
 /** Used when no LLM is available: capitalised terms and acronyms from the resume, most frequent first. */
 export function fallbackProfile(lines: string[]): Profile {
   const counts = new Map<string, number>();
-  for (const l of lines) for (const m of l.match(/\b([A-Z][A-Za-z0-9+#.]{1,30}|[A-Z]{2,10})\b/g) ?? []) if (!STOPWORDS.has(m)) counts.set(m, (counts.get(m) ?? 0) + 1);
+  for (const l of lines) {
+    for (const raw of l.match(/\b([A-Z][A-Za-z0-9+#.]{1,30}|[A-Z]{2,10})\b/g) ?? []) {
+      const m = raw.replace(/\.+$/, "");
+      if (m.length < 2 || STOPWORDS.has(m) || /^\d/.test(m) || /^(19|20)\d\d$/.test(m)) continue;
+      counts.set(m, (counts.get(m) ?? 0) + 1);
+    }
+  }
   const skills = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 25).map(([k]) => k);
   return { skills, domains: [], seniorityEstimate: "associate", strengths: [] };
 }
@@ -155,8 +172,9 @@ async function runUnit(ctx: Ctx, stage: Stage, state: State, stats: Stats): Prom
         const p = pipelineJobSchema.safeParse(j);
         return p.success ? [p.data] : [];
       });
-      const fps = await storeJobs(ctx.userId, ctx.searchId, valid, ctx.lines);
+      const { fingerprints: fps, created } = await storeJobs(ctx.userId, ctx.filterId, ctx.searchId, valid, ctx.lines);
       stats.stored = fps.length;
+      stats.newJobs = created;
       await db.collection("search_candidates").deleteMany({ searchId: ctx.searchId });
       const tailorQueue = llm ? valid.flatMap((j, i) => (j.score >= LIMITS.minTailorScore ? [fps[i]!] : [])).slice(0, LIMITS.maxTailored) : [];
       return { stage: tailorQueue.length ? "tailor" : "finalize", state: { ...state, tailorQueue, tailorIdx: 0 }, stats };
@@ -167,7 +185,7 @@ async function runUnit(ctx: Ctx, stage: Stage, state: State, stats: Stats): Prom
         const tailorIdx = s.tailorIdx + 1;
         return { stage: tailorIdx >= s.tailorQueue.length ? "finalize" : "tailor", state: { ...s, tailorIdx, draftEnc: undefined }, stats };
       };
-      const job = fp ? await findJobByFingerprint(ctx.userId, fp) : null;
+      const job = fp ? await findJobByFingerprint(ctx.userId, ctx.filterId, fp) : null;
       if (!fp || !job || !llm) return next(state);
       const jobInfo = { title: String(job.title), company: String(job.company), location: String(job.location ?? ""), description: String(job.description ?? "") };
       if (!state.draftEnc) {
@@ -179,7 +197,7 @@ async function runUnit(ctx: Ctx, stage: Stage, state: State, stats: Stats): Prom
       const auditRes = await tryAgent(() => factChecker(llm, ctx.lines, jobInfo, draft), stats);
       const t = finalTailoring(draft, auditRes, ctx.lines.length);
       if (t) {
-        const flags = await attachTailored(ctx.userId, fp, t, ctx.lines);
+        const flags = await attachTailored(ctx.userId, ctx.filterId, fp, t, ctx.lines);
         stats.tailored = (stats.tailored ?? 0) + 1;
         if (flags > 0) stats.flagged = (stats.flagged ?? 0) + 1;
       }
@@ -264,12 +282,13 @@ async function work(doc: WithId<Document>, budgetMs: number) {
     );
 
   try {
-    const [prefs, lines] = await Promise.all([getPreferences(userId.toHexString()), getResumeLines(userId.toHexString())]);
-    if (!prefs || !lines?.length) {
-      await fail(doc._id, "Resume or preferences were removed");
+    const [filters, lines] = await Promise.all([listFilters(userId.toHexString()), getResumeLines(userId.toHexString())]);
+    const filter = doc.filterId ? filters.find((f) => f.id === (doc.filterId as ObjectId).toHexString()) : filters[0];
+    if (!filter || !lines?.length) {
+      await fail(doc._id, filter ? "Your resume was removed" : "This filter was deleted");
       return (await db.collection("searches").findOne({ _id: doc._id }, { projection: { state: 0 } }))!;
     }
-    const ctx: Ctx = { userId, searchId: doc._id, prefs, lines, llm: getLlm(), keys: sourceKeys() };
+    const ctx: Ctx = { userId, filterId: new ObjectId(filter.id), searchId: doc._id, prefs: filter, lines, llm: getLlm(), keys: sourceKeys() };
     stats.ai = ctx.llm ? 1 : 0;
     do {
       const r = await runUnit(ctx, stage, state, stats);
@@ -297,24 +316,24 @@ async function work(doc: WithId<Document>, budgetMs: number) {
   }
 }
 
-/** Starts the daily search for every user who opted in and has not had a search in the last 20 hours. */
+/** Starts the daily search for every filter that opted in and has not run in the last 20 hours. */
 export async function startDailySearches(limit = 500) {
   const db = await getDb();
   const since = new Date(Date.now() - 20 * 60 * 60_000);
-  const prefs = await db.collection("preferences").find({ dailyAutoSearch: { $ne: false } }, { projection: { userId: 1 } }).limit(limit).toArray();
+  const filters = await db
+    .collection("filters")
+    .find({ dailyAutoSearch: { $ne: false }, $or: [{ lastRunAt: { $exists: false } }, { lastRunAt: null }, { lastRunAt: { $lte: since } }] }, { projection: { userId: 1 } })
+    .limit(limit)
+    .toArray();
   let started = 0;
-  for (const p of prefs) {
-    const userId = p.userId as ObjectId;
-    const [hasResume, recent] = await Promise.all([
-      db.collection("resumes").countDocuments({ userId }, { limit: 1 }),
-      db.collection("searches").countDocuments({ userId, createdAt: { $gt: since } }, { limit: 1 }),
-    ]);
-    if (!hasResume || recent) continue;
+  for (const f of filters) {
+    const userId = f.userId as ObjectId;
+    if (!(await db.collection("resumes").countDocuments({ userId }, { limit: 1 }))) continue;
     try {
-      await createSearch(userId.toHexString(), "daily");
+      await createSearch(userId.toHexString(), f._id.toHexString(), "daily");
       started++;
     } catch {
-      // a search is already running for this user
+      // this filter is already searching
     }
   }
   return started;

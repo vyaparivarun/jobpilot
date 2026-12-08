@@ -26,8 +26,28 @@ export const preferencesSchema = z.object({
 });
 export type Preferences = z.infer<typeof preferencesSchema>;
 
+/** A named, saved set of preferences. Each filter runs its own searches and keeps its own job list. */
+export const filterSchema = preferencesSchema.extend({
+  name: text(60).pipe(z.string().min(2, "Give the filter a name").regex(/^[\p{L}\p{N} &+\-_.,()/'#]+$/u, "Use letters, numbers and simple punctuation")),
+});
+
+export const bulkStatusSchema = z.object({
+  jobIds: z.array(z.string().regex(/^[a-f0-9]{24}$/)).min(1).max(500),
+  status: z.enum(["new", "shortlisted", "dismissed", "applied"]),
+});
+
+const objectId = z.string().regex(/^[a-f0-9]{24}$/, "invalid id");
+export const jobQuerySchema = z.object({
+  status: z.enum(["new", "shortlisted", "approved", "applied", "rejected", "dismissed"]).optional(),
+  minScore: z.coerce.number().int().min(0).max(100).optional(),
+  filterId: objectId.optional(),
+  searchId: objectId.optional(),
+  q: z.string().trim().max(80).optional(),
+  sort: z.enum(["score", "newest"]).optional(),
+});
+
 export const approveSchema = z.object({
-  jobIds: z.array(z.string().regex(/^[a-f0-9]{24}$/)).min(1).max(200),
+  jobIds: z.array(z.string().regex(/^[a-f0-9]{24}$/)).min(1).max(500),
 });
 
 export const jobStatusSchema = z.object({

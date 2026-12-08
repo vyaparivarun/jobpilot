@@ -52,13 +52,48 @@ describe("dedupe and ranking", () => {
     const b = L.heuristicScore!(bad, prefs, ["SQL"]);
     expect(a.score).toBeGreaterThan(60);
     expect(b.score).toBeLessThan(30);
-    expect(a.reasons.join(" ")).toMatch(/Location fits/);
+    expect(a.reasons.join(" ")).toMatch(/In your city/);
   });
   it("respects remote-only preference and exclusions", () => {
     const onsite = { ...ats, remote: "onsite", location: "Delhi" };
     expect(L.heuristicScore!(onsite, { ...prefs, remote: "remote" }, []).score).toBeLessThan(L.heuristicScore!({ ...onsite, remote: "remote" }, { ...prefs, remote: "remote" }, []).score);
     expect(L.heuristicScore!({ ...ats, description: "Night shift required" }, prefs, []).score).toBeLessThanOrEqual(5);
   });
+  it("drops the wrong jobs found on the live app (Dec 8)", () => {
+    const noida = { function: "Product Management", seniority: "associate", locations: ["Noida"], remote: "any", jobType: "full-time" };
+    const base = { company: "X", url: "https://x", description: "SQL roadmap", postedAt: recent };
+    const score = (title: string, location: string, remote = "unknown") => L.heuristicScore!({ ...base, title, location, remote }, noida, ["SQL"]);
+    // "pm" must not match inside "development"
+    expect(score("Software Development Engineer in Test II", "Bengaluru, Karnataka, India").excluded).toBe(true);
+    expect(score("Account Development Representative II - Toronto", "Toronto").excluded).toBe(true);
+    // remote roles limited to other countries are not "location fits" for someone in India
+    expect(score("Product Manager II", "Remote US", "remote").excluded).toBe(true);
+    expect(score("Product Manager", "-REMOTE, USA-", "remote").excluded).toBe(true);
+    expect(score("Product Manager", "Canada Only", "remote").excluded).toBe(true);
+    expect(score("Product Manager", "Remote (EMEA)", "remote").excluded).toBe(true);
+    // but worldwide, India and APAC remote roles stay
+    expect(score("Product Manager", "Anywhere in the World", "remote").excluded).toBe(false);
+    expect(score("Product Manager", "Remote - India", "remote").excluded).toBe(false);
+    expect(score("Product Manager", "Remote - APAC", "remote").excluded).toBe(false);
+    // Noida covers the whole NCR; the same city beats another Indian city, which beats nothing
+    const ncr = score("Associate Product Manager", "Gurugram, Haryana, India");
+    const blr = score("Associate Product Manager", "Bengaluru, India");
+    expect(ncr.score).toBeGreaterThan(blr.score);
+    expect(blr.excluded).toBe(false);
+    // seniority far above "associate" ranks well below an APM role
+    expect(score("Senior Product Manager", "Noida").score).toBeLessThan(ncr.score - 30);
+    expect(score("Group Product Manager", "Noida").score).toBeLessThan(ncr.score - 30);
+  });
+
+  it("collapses the same role posted for several places or feeds", () => {
+    const remote = { function: "Product Management", seniority: "associate", locations: ["Delhi"], remote: "any" };
+    const out = L.rankJobs!([
+      { ...ats, title: "IT Product Manager", company: "Affirm", location: "Anywhere in the World", remote: "remote", url: "https://a/1", source: "weworkremotely" },
+      { ...ats, title: "IT Product Manager", company: "Affirm", location: "Remote - India", remote: "remote", url: "https://a/2" },
+    ], remote, [], 10);
+    expect(out).toHaveLength(1);
+  });
+
   it("rankJobs filters low scores, dedupes and caps", () => {
     const many = Array.from({ length: 100 }, (_, i) => ({ ...ats, company: `Co${i}`, url: `https://x/${i}`, remote: "remote", postedAt: recent }));
     const out = L.rankJobs!(many, prefs, [], 20);

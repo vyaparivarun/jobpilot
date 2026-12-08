@@ -210,7 +210,7 @@ export function finalTailoring(draft: Tailored, auditRes: { passed: boolean; iss
 }
 
 function sourceKeys(): SourceKeys {
-  return { adzunaAppId: process.env.ADZUNA_APP_ID || undefined, adzunaAppKey: process.env.ADZUNA_APP_KEY || undefined, joobleKey: process.env.JOOBLE_API_KEY || undefined };
+  return { adzunaAppId: process.env.ADZUNA_APP_ID || undefined, adzunaAppKey: process.env.ADZUNA_APP_KEY || undefined, joobleKey: process.env.JOOBLE_API_KEY || undefined, himalayasKey: process.env.HIMALAYAS_API_KEY || undefined };
 }
 
 async function fail(searchId: ObjectId, error: string) {

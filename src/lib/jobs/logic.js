@@ -28,6 +28,12 @@ export function httpsOnly(url) {
   return undefined;
 }
 
+function safeIso(v) {
+  if (!v) return undefined;
+  const d = new Date(v);
+  return isNaN(d.getTime()) ? undefined : d.toISOString();
+}
+
 export function job(fields) {
   const description = stripHtml(fields.description || "").slice(0, 20000);
   const remote = fields.remote && fields.remote !== "unknown" ? fields.remote : detectRemote([fields.location, fields.title, description.slice(0, 600)].join(" "));
@@ -40,7 +46,7 @@ export function job(fields) {
     remote,
     url: httpsOnly(fields.url),
     applyUrl: httpsOnly(fields.applyUrl || fields.url),
-    postedAt: fields.postedAt ? new Date(fields.postedAt).toISOString() : undefined,
+    postedAt: safeIso(fields.postedAt),
     description,
     salary: fields.salary || undefined,
   };
@@ -188,7 +194,7 @@ export function fingerprint(j) {
 
 export function dedupe(jobs) {
   const seen = new Map();
-  const rank = { greenhouse: 5, lever: 5, ashby: 5, adzuna: 3, jooble: 2, remotive: 4, remoteok: 4 };
+  const rank = { greenhouse: 5, lever: 5, ashby: 5, adzuna: 3, jooble: 2, remotive: 4, remoteok: 4, himalayas: 4, weworkremotely: 4 };
   for (const j of jobs) {
     if (!j || !j.title || !j.company || !j.url) continue;
     const fp = fingerprint(j);
@@ -311,4 +317,70 @@ export function selectCompanies(registry, prefs, max) {
     return { c: c, s: s };
   });
   return scored.sort((a, b) => b.s - a.s).slice(0, max || 40).map((x) => x.c);
+}
+
+// Himalayas official API (https://himalayas.app/docs/remote-jobs-api). Apply must use applicationLink.
+export function normalizeHimalayas(body) {
+  return (body && body.jobs ? body.jobs : []).map((j) => {
+    const sal = j.minSalary ? [j.minSalary, j.maxSalary || j.minSalary].map((n) => Math.round(n)).join("-") + " " + (j.currency || "") + (j.salaryPeriod ? "/" + j.salaryPeriod : "") : undefined;
+    return job({
+      source: "himalayas",
+      sourceId: j.guid || j.applicationLink,
+      title: j.title,
+      company: j.companyName,
+      location: (j.locationRestrictions || []).length ? j.locationRestrictions.join(", ") : "Worldwide",
+      remote: "remote",
+      url: j.applicationLink,
+      postedAt: j.pubDate ? j.pubDate * 1000 : undefined,
+      description: j.description || j.excerpt,
+      salary: sal ? sal.trim() : undefined,
+    });
+  });
+}
+
+function xmlText(block, tag) {
+  const m = block.match(new RegExp("<" + tag + "(?:\\s[^>]*)?>([\\s\\S]*?)</" + tag + ">", "i"));
+  if (!m) return "";
+  const raw = m[1].trim();
+  const cdata = raw.match(/^<!\[CDATA\[([\s\S]*?)\]\]>$/);
+  if (cdata) return cdata[1];
+  return raw.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&");
+}
+
+// We Work Remotely public RSS (attribution: link back to WWR). Titles are "Company: Role".
+export function normalizeWeWorkRemotely(xml) {
+  const items = String(xml || "").match(/<item>[\s\S]*?<\/item>/gi) || [];
+  return items.map((it) => {
+    const full = xmlText(it, "title");
+    const idx = full.indexOf(":");
+    const company = idx > 0 ? full.slice(0, idx).trim() : "";
+    const title = idx > 0 ? full.slice(idx + 1).trim() : full.trim();
+    const link = xmlText(it, "link") || xmlText(it, "guid");
+    return job({
+      source: "weworkremotely",
+      sourceId: xmlText(it, "guid") || link,
+      title: title,
+      company: company,
+      location: xmlText(it, "region") || "Remote",
+      remote: "remote",
+      url: link,
+      postedAt: xmlText(it, "pubDate") || undefined,
+      description: xmlText(it, "description"),
+    });
+  });
+}
+
+const WWR_CATEGORIES = [
+  [/product/, "remote-product-jobs"],
+  [/design|ux|ui/, "remote-design-jobs"],
+  [/sales|marketing|growth|business development/, "remote-sales-and-marketing-jobs"],
+  [/devops|sre|infrastructure|platform/, "remote-devops-sysadmin-jobs"],
+  [/engineer|developer|software|programming/, "remote-programming-jobs"],
+  [/support|customer success/, "remote-customer-support-jobs"],
+  [/finance|operations|program|project|management/, "remote-management-and-finance-jobs"],
+];
+export function wwrFeedFor(fn) {
+  const f = normText(fn);
+  for (const [re, slug] of WWR_CATEGORIES) if (re.test(f)) return "https://weworkremotely.com/categories/" + slug + ".rss";
+  return "https://weworkremotely.com/remote-jobs.rss";
 }

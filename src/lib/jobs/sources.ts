@@ -12,7 +12,10 @@ import {
   normalizeLever,
   normalizeRemoteOK,
   normalizeRemotive,
+  normalizeHimalayas,
+  normalizeWeWorkRemotely,
   selectCompanies,
+  wwrFeedFor,
 } from "./logic.js";
 import type { Preferences } from "../validation";
 
@@ -31,17 +34,20 @@ export interface NormalizedJob {
 }
 
 export interface SourceRequest {
-  source: "greenhouse" | "lever" | "ashby" | "remotive" | "remoteok" | "adzuna" | "jooble";
+  source: "greenhouse" | "lever" | "ashby" | "remotive" | "remoteok" | "himalayas" | "weworkremotely" | "adzuna" | "jooble";
   company?: string;
   url: string;
   method: "GET" | "POST";
   body?: Record<string, string>;
+  /** Sent server-side only, never stored. */
+  auth?: string;
 }
 
 export interface SourceKeys {
   adzunaAppId?: string;
   adzunaAppKey?: string;
   joobleKey?: string;
+  himalayasKey?: string;
 }
 
 export function planRequests(prefs: Preferences, plan: { keywords: string[]; locations: string[]; adzunaCountry?: string }, keys: SourceKeys, maxCompanies = 40): SourceRequest[] {
@@ -59,6 +65,13 @@ export function planRequests(prefs: Preferences, plan: { keywords: string[]; loc
   if (prefs.remote !== "onsite") {
     for (const k of keywords) out.push({ source: "remotive", method: "GET", url: `https://remotive.com/api/remote-jobs?limit=100&search=${enc(k)}` });
     out.push({ source: "remoteok", method: "GET", url: "https://remoteok.com/api" });
+    const himCountry = /^[a-z]{2}$/.test(plan.adzunaCountry ?? "") ? `&country=${plan.adzunaCountry!.toUpperCase()}` : "";
+    for (const k of keywords) {
+      // One worldwide-friendly query plus one restricted to the user's country, per keyword.
+      out.push({ source: "himalayas", method: "GET", url: `https://himalayas.app/jobs/api/search?q=${enc(k)}&sort=recent`, auth: keys.himalayasKey ? `Bearer ${keys.himalayasKey}` : undefined });
+      if (himCountry) out.push({ source: "himalayas", method: "GET", url: `https://himalayas.app/jobs/api/search?q=${enc(k)}${himCountry}&sort=recent`, auth: keys.himalayasKey ? `Bearer ${keys.himalayasKey}` : undefined });
+    }
+    out.push({ source: "weworkremotely", method: "GET", url: wwrFeedFor(prefs.function) });
   }
   if (keys.adzunaAppId && keys.adzunaAppKey) {
     for (const k of keywords)
@@ -83,6 +96,8 @@ export function normalizeBody(req: SourceRequest, body: unknown): NormalizedJob[
     ashby: () => normalizeAshby(body, c),
     remotive: () => normalizeRemotive(body),
     remoteok: () => normalizeRemoteOK(body),
+    himalayas: () => normalizeHimalayas(body),
+    weworkremotely: () => normalizeWeWorkRemotely(body),
     adzuna: () => normalizeAdzuna(body),
     jooble: () => normalizeJooble(body),
   } as const;
@@ -96,7 +111,12 @@ export async function fetchSource(req: SourceRequest, timeoutMs = 9000): Promise
   try {
     const res = await fetch(req.url, {
       method: req.method,
-      headers: { Accept: "application/json", "User-Agent": "JobPilot/1.0 (job matching)", ...(req.body ? { "Content-Type": "application/json" } : {}) },
+      headers: {
+        Accept: req.source === "weworkremotely" ? "application/rss+xml, application/xml" : "application/json",
+        "User-Agent": "JobPilot/1.0 (job matching)",
+        ...(req.body ? { "Content-Type": "application/json" } : {}),
+        ...(req.auth ? { Authorization: req.auth } : {}),
+      },
       body: req.body ? JSON.stringify(req.body) : undefined,
       signal: AbortSignal.timeout(timeoutMs),
       redirect: "follow",
@@ -106,7 +126,7 @@ export async function fetchSource(req: SourceRequest, timeoutMs = 9000): Promise
     if (len > MAX_BODY_BYTES) return null;
     const text = await res.text();
     if (text.length > MAX_BODY_BYTES) return null;
-    return normalizeBody(req, JSON.parse(text)).filter((j) => j.url && j.title && j.company);
+    return normalizeBody(req, req.source === "weworkremotely" ? text : JSON.parse(text)).filter((j) => j.url && j.title && j.company);
   } catch {
     return null;
   }

@@ -20,6 +20,7 @@ const schema = z.object({
   ADZUNA_APP_ID: z.string().optional(),
   ADZUNA_APP_KEY: z.string().optional(),
   JOOBLE_API_KEY: z.string().optional(),
+  HIMALAYAS_API_KEY: z.string().optional(),
   // Vercel sends this as a Bearer token to the cron route.
   CRON_SECRET: z.string().min(16).optional().or(z.literal("")),
   APP_URL: z.url(),

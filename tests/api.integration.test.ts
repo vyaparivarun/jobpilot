@@ -236,8 +236,8 @@ describe.skipIf(!mongoUri)("API end-to-end", () => {
       expect((await step()).advanced).toBe(false);
       await db.collection("searches").updateOne({ _id: new ObjectId(searchId) }, { $set: { nextRunAt: new Date(0) } });
       for (let i = 0; i < 20 && s.status === "running"; i++) s = await step();
-      expect(s.status).toBe("completed");
-      expect(s.stats.stored).toBeGreaterThanOrEqual(5);
+      expect(s.status, JSON.stringify(s)).toBe("completed");
+      expect(s.stats.stored, JSON.stringify(s.stats)).toBeGreaterThanOrEqual(5);
       expect(s.stats.tailored).toBe(6);
       expect(s.stats.flagged).toBe(1);
       expect(s.stats.rateLimitWaits).toBe(1);
@@ -285,7 +285,7 @@ describe.skipIf(!mongoUri)("API end-to-end", () => {
       expect(r.status).toBe("completed");
       expect(r.stats.ai).toBe(0);
       expect(r.stats.tailored ?? 0).toBe(0);
-      expect(r.stats.stored).toBeGreaterThan(0);
+      expect(r.stats.stored, JSON.stringify(r.stats)).toBeGreaterThan(0);
     } finally {
       fetchSpy.mockRestore();
       if (saved !== undefined) process.env.GEMINI_API_KEY = saved;

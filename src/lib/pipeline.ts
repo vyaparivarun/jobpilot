@@ -87,6 +87,11 @@ async function tryAgent<T>(fn: () => Promise<T>, stats: Stats): Promise<T | null
   }
 }
 
+/** MongoDB turns undefined fields into null; drop them so optional fields validate again. */
+export function compact<T extends object>(o: T): T {
+  return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null && v !== undefined)) as T;
+}
+
 function readProfile(state: State, lines: string[]): Profile {
   if (!state.profileEnc) return fallbackProfile(lines);
   return JSON.parse(decryptString(state.profileEnc)) as Profile;
@@ -122,7 +127,7 @@ async function runUnit(ctx: Ctx, stage: Stage, state: State, stats: Stats): Prom
       const keep = rankJobs(jobs, ctx.prefs, profile.skills, 400) as (NormalizedJob & { heuristic: number })[];
       if (keep.length) {
         const expiresAt = new Date(Date.now() + LIMITS.candidateTtlMs);
-        await db.collection("search_candidates").insertMany(keep.map((job) => ({ searchId: ctx.searchId, userId: ctx.userId, job, expiresAt })));
+        await db.collection("search_candidates").insertMany(keep.map((job) => ({ searchId: ctx.searchId, userId: ctx.userId, job: compact(job), expiresAt })));
       }
       const cursor = state.cursor + batch.length;
       stats.fetchedRequests = cursor;
@@ -130,7 +135,7 @@ async function runUnit(ctx: Ctx, stage: Stage, state: State, stats: Stats): Prom
     }
     case "rank": {
       const profile = readProfile(state, ctx.lines);
-      const all = (await db.collection("search_candidates").find({ searchId: ctx.searchId }).limit(5000).toArray()).map((d) => d.job as NormalizedJob);
+      const all = (await db.collection("search_candidates").find({ searchId: ctx.searchId }).limit(5000).toArray()).map((d) => compact(d.job) as NormalizedJob);
       const ranked = rankJobs(all, ctx.prefs, profile.skills, LIMITS.rankTop) as (NormalizedJob & { heuristic: number; heuristicReasons: string[] })[];
       stats.ranked = ranked.length;
       const matches = ranked.length && llm ? await tryAgent(() => matchAnalyst(llm, ctx.prefs, profile, ranked), stats) : null;

@@ -38,3 +38,12 @@ describe("pipeline job validation", () => {
     expect(pipelineJobSchema.safeParse({ ...job, score: 101 }).success).toBe(false);
   });
 });
+
+describe("pipeline candidate round-trip", () => {
+  it("drops nulls that MongoDB writes for undefined fields, so optional fields validate", async () => {
+    const { compact } = await import("@/lib/pipeline");
+    const fromDb = { source: "greenhouse", sourceId: "1", title: "APM", company: "Acme", url: "https://x.com/1", salary: null, postedAt: null, score: 70 };
+    expect(pipelineJobSchema.safeParse(fromDb).success).toBe(false);
+    expect(pipelineJobSchema.safeParse(compact(fromDb)).success).toBe(true);
+  });
+});

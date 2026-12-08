@@ -3,7 +3,7 @@
 import * as React from "react";
 import {
   Accordion, AccordionHeader, AccordionItem, AccordionPanel, Badge, Button, Caption1, Card, CardHeader, Dropdown, Field, Input,
-  makeStyles, MessageBar, MessageBarBody, Option, ProgressBar, Radio, RadioGroup, Spinner, Text, Textarea, tokens, Body1,
+  makeStyles, MessageBar, Switch, MessageBarBody, Option, ProgressBar, Radio, RadioGroup, Spinner, Text, Textarea, tokens, Body1,
 } from "@fluentui/react-components";
 import { DocumentPdfRegular, ArrowUploadRegular, SearchSparkleRegular, SaveRegular } from "@fluentui/react-icons";
 import { api } from "./api";
@@ -199,7 +199,7 @@ function SearchCard({ me, reload, notify }: { me: Me; reload: () => Promise<void
 function PreferencesCard({ initial, reload, notify }: { initial: Preferences | null; reload: () => Promise<void>; notify: (m: string, i?: "success" | "error") => void }) {
   const s = useStyles();
   const [p, setP] = React.useState<Preferences>(
-    initial ?? { jobType: "full-time", function: "", seniority: "associate", locations: [], remote: "any", industries: [], targetCompanies: [], brief: "", excludeKeywords: [] },
+    initial ?? { jobType: "full-time", function: "", seniority: "associate", locations: [], remote: "any", industries: [], targetCompanies: [], brief: "", excludeKeywords: [], dailyAutoSearch: true },
   );
   const [text, setText] = React.useState({
     locations: p.locations.join(", "),
@@ -275,6 +275,11 @@ function PreferencesCard({ initial, reload, notify }: { initial: Preferences | n
         <Field label="Exclude roles mentioning" hint="Optional, comma separated" validationMessage={errors.excludeKeywords}>
           <Input value={text.excludeKeywords} onChange={(_, d) => setText({ ...text, excludeKeywords: d.value })} placeholder="Sales quota, Night shift" />
         </Field>
+        <Switch
+          checked={p.dailyAutoSearch !== false}
+          onChange={(_, d) => setP({ ...p, dailyAutoSearch: d.checked })}
+          label="Search for new jobs automatically every morning"
+        />
         <div className={s.actions}>
           <Button type="submit" appearance="primary" icon={<SaveRegular />} disabled={busy}>{busy ? "Saving…" : "Save preferences"}</Button>
         </div>

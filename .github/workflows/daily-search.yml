@@ -1,0 +1,32 @@
+name: Daily job search
+# Free background runner: starts each opted-in user's daily search, then keeps calling the app's
+# step endpoint until every search finishes (each call stays inside Vercel Hobby's 60 s limit).
+on:
+  schedule:
+    - cron: "40 1 * * *" # 07:10 IST
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      APP_URL: https://jobpilot-vyaparivaruns-projects.vercel.app
+      CRON_SECRET: ${{ secrets.CRON_SECRET }}
+    steps:
+      - name: Advance searches
+        run: |
+          if [ -z "$CRON_SECRET" ]; then echo "CRON_SECRET secret is not set"; exit 1; fi
+          call() { curl -fsS --max-time 70 -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/cron/advance$1"; }
+          out=$(call "?start=1"); echo "$out"
+          for i in $(seq 1 30); do
+            pending=$(echo "$out" | jq -r '.pending // 0')
+            [ "$pending" = "0" ] && { echo "All searches finished"; exit 0; }
+            sleep 10
+            out=$(call "") || out='{"pending":1}'
+            echo "$out"
+          done
+          echo "Stopping; remaining searches continue on the next run or when the user opens the app."

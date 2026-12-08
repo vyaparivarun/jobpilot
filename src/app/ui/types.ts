@@ -8,6 +8,7 @@ export interface Preferences {
   targetCompanies: string[];
   brief: string;
   excludeKeywords: string[];
+  dailyAutoSearch: boolean;
 }
 export interface ResumeMeta { fileName: string; size: number; lineCount: number; uploadedAt: string; lines: string[] }
 export type SearchStage = "profile" | "plan" | "fetch" | "rank" | "tailor" | "finalize" | "done";

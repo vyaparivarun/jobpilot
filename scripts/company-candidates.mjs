@@ -1,4 +1,5 @@
-// Candidate employers for the registry. scripts/check-companies.mjs probes Greenhouse, Lever and Ashby
+// Candidate employers for the registry. Avoid generic slugs (e.g. "slice", "fi"): another company may own them.
+// scripts/check-companies.mjs probes Greenhouse, Lever and Ashby
 // for each slug and keeps only boards that answer with open jobs. Industries/regions drive company selection.
 const IN = ["India", "Bengaluru", "Delhi", "Gurugram", "Noida", "Mumbai", "Pune", "Hyderabad", "Chennai"];
 const US = ["US", "Remote"];
@@ -9,7 +10,7 @@ export default [
   // India: consumer, fintech, SaaS
   c("Razorpay", ["razorpay", "razorpaysoftwareprivatelimited"], ["fintech", "payments"], IN),
   c("Swiggy", ["swiggy"], ["consumer", "food delivery", "e-commerce"], IN),
-  c("Zomato", ["zomato", "eternal"], ["consumer", "food delivery"], IN),
+  c("Zomato", ["zomato"], ["consumer", "food delivery"], IN),
   c("Blinkit", ["blinkit"], ["quick commerce", "e-commerce"], IN),
   c("Flipkart", ["flipkart"], ["e-commerce"], IN),
   c("Paytm", ["paytm"], ["fintech", "payments"], IN),
@@ -31,9 +32,9 @@ export default [
   c("Practo", ["practo"], ["healthtech"], IN),
   c("PharmEasy", ["pharmeasy"], ["healthtech", "e-commerce"], IN),
   c("Cult.fit", ["cultfit", "curefit"], ["health", "consumer"], IN),
-  c("Slice", ["slice", "sliceit"], ["fintech"], IN),
+  c("Slice", ["sliceit"], ["fintech"], IN),
   c("Jupiter", ["jupiter", "jupitermoney"], ["fintech"], IN),
-  c("Fi Money", ["fi", "fimoney", "epifi"], ["fintech"], IN),
+  c("Fi Money", ["fimoney", "epifi"], ["fintech"], IN),
   c("Jar", ["jar", "changejar"], ["fintech"], IN),
   c("INDmoney", ["indmoney"], ["fintech", "wealth"], IN),
   c("Zerodha", ["zerodha"], ["fintech", "brokerage"], IN),
@@ -50,12 +51,12 @@ export default [
   c("Ather Energy", ["atherenergy", "ather"], ["ev", "mobility", "hardware"], IN),
   c("Delhivery", ["delhivery"], ["logistics"], IN),
   c("Shiprocket", ["shiprocket"], ["logistics", "e-commerce"], IN),
-  c("Porter", ["porter"], ["logistics"], IN),
+  c("Porter", ["porterin"], ["logistics"], IN),
   c("Udaan", ["udaan"], ["b2b", "e-commerce"], IN),
   c("Licious", ["licious"], ["consumer", "food"], IN),
   c("Dunzo", ["dunzo"], ["quick commerce"], IN),
   c("InMobi", ["inmobi"], ["adtech"], IN),
-  c("Glance", ["glance"], ["consumer", "adtech"], IN),
+  c("Glance", ["glanceinmobi"], ["consumer", "adtech"], IN),
   c("MakeMyTrip", ["makemytrip"], ["travel"], IN),
   c("OYO", ["oyo", "oyorooms"], ["travel", "hospitality"], IN),
   c("CarDekho", ["cardekho", "girnarsoft"], ["auto", "marketplace"], IN),
@@ -87,9 +88,9 @@ export default [
   c("Mfine", ["mfine"], ["healthtech"], IN),
   c("Rupeek", ["rupeek"], ["fintech", "lending"], IN),
   c("KreditBee", ["kreditbee"], ["fintech", "lending"], IN),
-  c("Navi", ["navi"], ["fintech"], IN),
+  c("Navi", ["navitechnologies"], ["fintech"], IN),
   c("Smallcase", ["smallcase"], ["fintech", "wealth"], IN),
-  c("Scaler", ["scaler", "interviewbit"], ["edtech"], IN),
+  c("Scaler", ["interviewbit"], ["edtech"], IN),
   c("Vedantu", ["vedantu"], ["edtech"], IN),
   c("Classplus", ["classplus"], ["edtech", "saas"], IN),
   c("Agoda", ["agoda"], ["travel"], ["India", "Asia"]),
@@ -229,7 +230,7 @@ export default [
   c("Cruise", ["getcruise", "cruise"], ["autonomous vehicles", "yc"], US),
   c("Instawork", ["instawork"], ["marketplace", "hr tech", "yc"], US),
   c("Flock Safety", ["flocksafety"], ["security", "hardware", "yc"], US),
-  c("Rain", ["rain"], ["fintech", "yc"], US),
+  c("Rain", ["rainpay"], ["fintech", "yc"], US),
   c("Openphone", ["openphone"], ["saas", "yc"], G),
   c("Pylon", ["pylon", "usepylon"], ["saas", "customer support", "yc"], US),
   c("Hightouch", ["hightouch"], ["data", "martech", "yc"], G),
@@ -247,7 +248,7 @@ export default [
   c("Attio", ["attio"], ["saas", "crm"], ["Europe", "US", "Remote"]),
   c("Raycast", ["raycast"], ["developer tools", "productivity"], ["Europe", "Remote"]),
   c("Cal.com", ["cal", "calcom"], ["saas", "productivity"], G),
-  c("Plane", ["plane", "makeplane"], ["saas", "productivity"], ["India", "Remote"]),
+  c("Plane", ["makeplane"], ["saas", "productivity"], ["India", "Remote"]),
   c("Composio", ["composio"], ["ai", "developer tools"], ["India", "US"]),
   c("Dodo Payments", ["dodopayments"], ["fintech", "payments"], ["India", "Remote"]),
 ];

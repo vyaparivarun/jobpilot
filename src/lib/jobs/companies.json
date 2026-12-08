@@ -114,18 +114,6 @@
   ]
  },
  {
-  "name": "DoorDash",
-  "ats": "greenhouse",
-  "token": "doordash",
-  "industries": [
-   "marketplace",
-   "delivery"
-  ],
-  "regions": [
-   "US"
-  ]
- },
- {
   "name": "Instacart",
   "ats": "greenhouse",
   "token": "instacart",
@@ -229,19 +217,6 @@
   ]
  },
  {
-  "name": "HubSpot",
-  "ats": "greenhouse",
-  "token": "hubspot",
-  "industries": [
-   "saas",
-   "marketing"
-  ],
-  "regions": [
-   "US",
-   "Remote"
-  ]
- },
- {
   "name": "Rubrik",
   "ats": "greenhouse",
   "token": "rubrik",
@@ -255,50 +230,13 @@
   ]
  },
  {
-  "name": "PhonePe",
-  "ats": "greenhouse",
-  "token": "phonepe",
-  "industries": [
-   "fintech",
-   "payments"
-  ],
-  "regions": [
-   "Bengaluru",
-   "Pune"
-  ]
- },
- {
-  "name": "Postman",
-  "ats": "greenhouse",
-  "token": "postman",
-  "industries": [
-   "devtools",
-   "saas"
-  ],
-  "regions": [
-   "Bengaluru"
-  ]
- },
- {
-  "name": "BrowserStack",
-  "ats": "greenhouse",
-  "token": "browserstack",
-  "industries": [
-   "devtools",
-   "saas"
-  ],
-  "regions": [
-   "Mumbai",
-   "Remote"
-  ]
- },
- {
   "name": "Groww",
   "ats": "greenhouse",
   "token": "groww",
   "industries": [
    "fintech",
-   "investing"
+   "investing",
+   "yc"
   ],
   "regions": [
    "Bengaluru"
@@ -367,19 +305,6 @@
   ]
  },
  {
-  "name": "Netflix",
-  "ats": "lever",
-  "token": "netflix",
-  "industries": [
-   "media",
-   "entertainment"
-  ],
-  "regions": [
-   "Mumbai",
-   "US"
-  ]
- },
- {
   "name": "Palantir",
   "ats": "lever",
   "token": "palantir",
@@ -410,7 +335,8 @@
   "token": "meesho",
   "industries": [
    "e-commerce",
-   "marketplace"
+   "marketplace",
+   "yc"
   ],
   "regions": [
    "Bengaluru"
@@ -439,18 +365,6 @@
   ],
   "regions": [
    "Pune"
-  ]
- },
- {
-  "name": "Upstox",
-  "ats": "lever",
-  "token": "upstox",
-  "industries": [
-   "fintech",
-   "investing"
-  ],
-  "regions": [
-   "Mumbai"
   ]
  },
  {
@@ -503,18 +417,6 @@
   ]
  },
  {
-  "name": "Vercel",
-  "ats": "ashby",
-  "token": "vercel",
-  "industries": [
-   "devtools",
-   "infrastructure"
-  ],
-  "regions": [
-   "Remote"
-  ]
- },
- {
   "name": "Perplexity",
   "ats": "ashby",
   "token": "perplexity",
@@ -527,20 +429,6 @@
   ]
  },
  {
-  "name": "Zepto",
-  "ats": "ashby",
-  "token": "zepto",
-  "industries": [
-   "quick commerce",
-   "e-commerce",
-   "grocery"
-  ],
-  "regions": [
-   "Mumbai",
-   "Bengaluru"
-  ]
- },
- {
   "name": "Plaid",
   "ats": "ashby",
   "token": "plaid",
@@ -548,6 +436,1429 @@
    "fintech"
   ],
   "regions": [
+   "US"
+  ]
+ },
+ {
+  "name": "Razorpay",
+  "ats": "greenhouse",
+  "token": "razorpaysoftwareprivatelimited",
+  "industries": [
+   "fintech",
+   "payments",
+   "yc"
+  ],
+  "regions": [
+   "India",
+   "Bengaluru",
+   "Delhi",
+   "Gurugram",
+   "Noida",
+   "Mumbai",
+   "Pune",
+   "Hyderabad",
+   "Chennai"
+  ]
+ },
+ {
+  "name": "Paytm",
+  "ats": "lever",
+  "token": "paytm",
+  "industries": [
+   "fintech",
+   "payments"
+  ],
+  "regions": [
+   "India",
+   "Bengaluru",
+   "Delhi",
+   "Gurugram",
+   "Noida",
+   "Mumbai",
+   "Pune",
+   "Hyderabad",
+   "Chennai"
+  ]
+ },
+ {
+  "name": "Druva",
+  "ats": "greenhouse",
+  "token": "druva",
+  "industries": [
+   "saas",
+   "security"
+  ],
+  "regions": [
+   "India",
+   "Bengaluru",
+   "Delhi",
+   "Gurugram",
+   "Noida",
+   "Mumbai",
+   "Pune",
+   "Hyderabad",
+   "Chennai"
+  ]
+ },
+ {
+  "name": "InMobi",
+  "ats": "greenhouse",
+  "token": "inmobi",
+  "industries": [
+   "adtech"
+  ],
+  "regions": [
+   "India",
+   "Bengaluru",
+   "Delhi",
+   "Gurugram",
+   "Noida",
+   "Mumbai",
+   "Pune",
+   "Hyderabad",
+   "Chennai"
+  ]
+ },
+ {
+  "name": "Atlan",
+  "ats": "ashby",
+  "token": "atlan",
+  "industries": [
+   "data",
+   "saas"
+  ],
+  "regions": [
+   "Remote",
+   "US",
+   "Europe",
+   "India"
+  ]
+ },
+ {
+  "name": "Hevo Data",
+  "ats": "lever",
+  "token": "hevodata",
+  "industries": [
+   "data",
+   "saas"
+  ],
+  "regions": [
+   "India",
+   "Bengaluru",
+   "Delhi",
+   "Gurugram",
+   "Noida",
+   "Mumbai",
+   "Pune",
+   "Hyderabad",
+   "Chennai"
+  ]
+ },
+ {
+  "name": "Sarvam AI",
+  "ats": "ashby",
+  "token": "sarvam",
+  "industries": [
+   "ai"
+  ],
+  "regions": [
+   "India",
+   "Bengaluru",
+   "Delhi",
+   "Gurugram",
+   "Noida",
+   "Mumbai",
+   "Pune",
+   "Hyderabad",
+   "Chennai"
+  ]
+ },
+ {
+  "name": "Pocket FM",
+  "ats": "lever",
+  "token": "pocketfm",
+  "industries": [
+   "media",
+   "consumer"
+  ],
+  "regions": [
+   "India",
+   "Bengaluru",
+   "Delhi",
+   "Gurugram",
+   "Noida",
+   "Mumbai",
+   "Pune",
+   "Hyderabad",
+   "Chennai"
+  ]
+ },
+ {
+  "name": "Observe.AI",
+  "ats": "greenhouse",
+  "token": "observeai",
+  "industries": [
+   "ai",
+   "saas"
+  ],
+  "regions": [
+   "Remote",
+   "US",
+   "Europe",
+   "India"
+  ]
+ },
+ {
+  "name": "Highradius",
+  "ats": "greenhouse",
+  "token": "highradius",
+  "industries": [
+   "fintech",
+   "saas"
+  ],
+  "regions": [
+   "India",
+   "Bengaluru",
+   "Delhi",
+   "Gurugram",
+   "Noida",
+   "Mumbai",
+   "Pune",
+   "Hyderabad",
+   "Chennai"
+  ]
+ },
+ {
+  "name": "Agoda",
+  "ats": "greenhouse",
+  "token": "agoda",
+  "industries": [
+   "travel"
+  ],
+  "regions": [
+   "India",
+   "Asia"
+  ]
+ },
+ {
+  "name": "Figma",
+  "ats": "greenhouse",
+  "token": "figma",
+  "industries": [
+   "design",
+   "saas"
+  ],
+  "regions": [
+   "Remote",
+   "US",
+   "Europe",
+   "India"
+  ]
+ },
+ {
+  "name": "Miro",
+  "ats": "ashby",
+  "token": "miro",
+  "industries": [
+   "saas",
+   "collaboration"
+  ],
+  "regions": [
+   "Remote",
+   "US",
+   "Europe",
+   "India"
+  ]
+ },
+ {
+  "name": "Asana",
+  "ats": "greenhouse",
+  "token": "asana",
+  "industries": [
+   "saas",
+   "productivity"
+  ],
+  "regions": [
+   "Remote",
+   "US",
+   "Europe",
+   "India"
+  ]
+ },
+ {
+  "name": "Airtable",
+  "ats": "greenhouse",
+  "token": "airtable",
+  "industries": [
+   "saas",
+   "productivity"
+  ],
+  "regions": [
+   "Remote",
+   "US",
+   "Europe",
+   "India"
+  ]
+ },
+ {
+  "name": "Zapier",
+  "ats": "ashby",
+  "token": "zapier",
+  "industries": [
+   "saas",
+   "automation"
+  ],
+  "regions": [
+   "Remote",
+   "US",
+   "Europe",
+   "India"
+  ]
+ },
+ {
+  "name": "Buffer",
+  "ats": "ashby",
+  "token": "buffer",
+  "industries": [
+   "saas",
+   "martech"
+  ],
+  "regions": [
+   "Remote",
+   "US",
+   "Europe",
+   "India"
+  ]
+ },
+ {
+  "name": "Webflow",
+  "ats": "ashby",
+  "token": "webflow",
+  "industries": [
+   "saas",
+   "design",
+   "yc"
+  ],
+  "regions": [
+   "Remote",
+   "US",
+   "Europe",
+   "India"
+  ]
+ },
+ {
+  "name": "Intercom",
+  "ats": "greenhouse",
+  "token": "intercom",
+  "industries": [
+   "saas",
+   "customer support"
+  ],
+  "regions": [
+   "Remote",
+   "US",
+   "Europe",
+   "India"
+  ]
+ },
+ {
+  "name": "Gusto",
+  "ats": "greenhouse",
+  "token": "gusto",
+  "industries": [
+   "hr tech",
+   "fintech",
+   "yc"
+  ],
+  "regions": [
+   "US",
+   "Remote"
+  ]
+ },
+ {
+  "name": "Remote.com",
+  "ats": "greenhouse",
+  "token": "remote",
+  "industries": [
+   "hr tech"
+  ],
+  "regions": [
+   "Remote",
+   "US",
+   "Europe",
+   "India"
+  ]
+ },
+ {
+  "name": "Brex",
+  "ats": "greenhouse",
+  "token": "brex",
+  "industries": [
+   "fintech",
+   "yc"
+  ],
+  "regions": [
+   "US",
+   "Remote"
+  ]
+ },
+ {
+  "name": "Mercury",
+  "ats": "greenhouse",
+  "token": "mercury",
+  "industries": [
+   "fintech",
+   "banking",
+   "yc"
+  ],
+  "regions": [
+   "US",
+   "Remote"
+  ]
+ },
+ {
+  "name": "Chime",
+  "ats": "greenhouse",
+  "token": "chime",
+  "industries": [
+   "fintech",
+   "banking"
+  ],
+  "regions": [
+   "US",
+   "Remote"
+  ]
+ },
+ {
+  "name": "SoFi",
+  "ats": "greenhouse",
+  "token": "sofi",
+  "industries": [
+   "fintech"
+  ],
+  "regions": [
+   "US",
+   "Remote"
+  ]
+ },
+ {
+  "name": "Wise",
+  "ats": "greenhouse",
+  "token": "wise",
+  "industries": [
+   "fintech",
+   "payments"
+  ],
+  "regions": [
+   "Remote",
+   "US",
+   "Europe",
+   "India"
+  ]
+ },
+ {
+  "name": "Monzo",
+  "ats": "greenhouse",
+  "token": "monzo",
+  "industries": [
+   "fintech",
+   "banking"
+  ],
+  "regions": [
+   "UK",
+   "Europe"
+  ]
+ },
+ {
+  "name": "Adyen",
+  "ats": "greenhouse",
+  "token": "adyen",
+  "industries": [
+   "fintech",
+   "payments"
+  ],
+  "regions": [
+   "Remote",
+   "US",
+   "Europe",
+   "India"
+  ]
+ },
+ {
+  "name": "Square / Block",
+  "ats": "greenhouse",
+  "token": "block",
+  "industries": [
+   "fintech",
+   "payments"
+  ],
+  "regions": [
+   "Remote",
+   "US",
+   "Europe",
+   "India"
+  ]
+ },
+ {
+  "name": "Snowflake",
+  "ats": "ashby",
+  "token": "snowflake",
+  "industries": [
+   "data",
+   "saas"
+  ],
+  "regions": [
+   "Remote",
+   "US",
+   "Europe",
+   "India"
+  ]
+ },
+ {
+  "name": "Fivetran",
+  "ats": "greenhouse",
+  "token": "fivetran",
+  "industries": [
+   "data",
+   "saas",
+   "yc"
+  ],
+  "regions": [
+   "Remote",
+   "US",
+   "Europe",
+   "India"
+  ]
+ },
+ {
+  "name": "Airbyte",
+  "ats": "ashby",
+  "token": "airbyte",
+  "industries": [
+   "data",
+   "developer tools",
+   "yc"
+  ],
+  "regions": [
+   "Remote",
+   "US",
+   "Europe",
+   "India"
+  ]
+ },
+ {
+  "name": "Amplitude",
+  "ats": "ashby",
+  "token": "amplitude",
+  "industries": [
+   "analytics",
+   "saas"
+  ],
+  "regions": [
+   "Remote",
+   "US",
+   "Europe",
+   "India"
+  ]
+ },
+ {
+  "name": "Mixpanel",
+  "ats": "greenhouse",
+  "token": "mixpanel",
+  "industries": [
+   "analytics",
+   "saas",
+   "yc"
+  ],
+  "regions": [
+   "Remote",
+   "US",
+   "Europe",
+   "India"
+  ]
+ },
+ {
+  "name": "PostHog",
+  "ats": "ashby",
+  "token": "posthog",
+  "industries": [
+   "analytics",
+   "developer tools"
+  ],
+  "regions": [
+   "Remote",
+   "US",
+   "Europe",
+   "India"
+  ]
+ },
+ {
+  "name": "Sentry",
+  "ats": "ashby",
+  "token": "sentry",
+  "industries": [
+   "developer tools"
+  ],
+  "regions": [
+   "Remote",
+   "US",
+   "Europe",
+   "India"
+  ]
+ },
+ {
+  "name": "Grafana Labs",
+  "ats": "greenhouse",
+  "token": "grafanalabs",
+  "industries": [
+   "developer tools",
+   "observability"
+  ],
+  "regions": [
+   "Remote",
+   "US",
+   "Europe",
+   "India"
+  ]
+ },
+ {
+  "name": "New Relic",
+  "ats": "greenhouse",
+  "token": "newrelic",
+  "industries": [
+   "observability",
+   "saas"
+  ],
+  "regions": [
+   "Remote",
+   "US",
+   "Europe",
+   "India"
+  ]
+ },
+ {
+  "name": "PagerDuty",
+  "ats": "greenhouse",
+  "token": "pagerduty",
+  "industries": [
+   "developer tools",
+   "saas"
+  ],
+  "regions": [
+   "Remote",
+   "US",
+   "Europe",
+   "India"
+  ]
+ },
+ {
+  "name": "Netlify",
+  "ats": "greenhouse",
+  "token": "netlify",
+  "industries": [
+   "developer tools",
+   "cloud"
+  ],
+  "regions": [
+   "Remote",
+   "US",
+   "Europe",
+   "India"
+  ]
+ },
+ {
+  "name": "Supabase",
+  "ats": "ashby",
+  "token": "supabase",
+  "industries": [
+   "developer tools",
+   "cloud",
+   "yc"
+  ],
+  "regions": [
+   "Remote",
+   "US",
+   "Europe",
+   "India"
+  ]
+ },
+ {
+  "name": "Replit",
+  "ats": "ashby",
+  "token": "replit",
+  "industries": [
+   "developer tools",
+   "ai"
+  ],
+  "regions": [
+   "Remote",
+   "US",
+   "Europe",
+   "India"
+  ]
+ },
+ {
+  "name": "Fastly",
+  "ats": "greenhouse",
+  "token": "fastly",
+  "industries": [
+   "cloud",
+   "security"
+  ],
+  "regions": [
+   "Remote",
+   "US",
+   "Europe",
+   "India"
+  ]
+ },
+ {
+  "name": "Zscaler",
+  "ats": "greenhouse",
+  "token": "zscaler",
+  "industries": [
+   "security"
+  ],
+  "regions": [
+   "Remote",
+   "US",
+   "Europe",
+   "India"
+  ]
+ },
+ {
+  "name": "1Password",
+  "ats": "ashby",
+  "token": "1password",
+  "industries": [
+   "security",
+   "saas"
+  ],
+  "regions": [
+   "Remote",
+   "US",
+   "Europe",
+   "India"
+  ]
+ },
+ {
+  "name": "Snyk",
+  "ats": "ashby",
+  "token": "snyk",
+  "industries": [
+   "security",
+   "developer tools"
+  ],
+  "regions": [
+   "Remote",
+   "US",
+   "Europe",
+   "India"
+  ]
+ },
+ {
+  "name": "Wiz",
+  "ats": "greenhouse",
+  "token": "wizinc",
+  "industries": [
+   "security",
+   "cloud"
+  ],
+  "regions": [
+   "Remote",
+   "US",
+   "Europe",
+   "India"
+  ]
+ },
+ {
+  "name": "Scale AI",
+  "ats": "greenhouse",
+  "token": "scaleai",
+  "industries": [
+   "ai",
+   "data"
+  ],
+  "regions": [
+   "Remote",
+   "US",
+   "Europe",
+   "India"
+  ]
+ },
+ {
+  "name": "Cohere",
+  "ats": "ashby",
+  "token": "cohere",
+  "industries": [
+   "ai"
+  ],
+  "regions": [
+   "Remote",
+   "US",
+   "Europe",
+   "India"
+  ]
+ },
+ {
+  "name": "Runway",
+  "ats": "ashby",
+  "token": "runway",
+  "industries": [
+   "ai",
+   "media"
+  ],
+  "regions": [
+   "Remote",
+   "US",
+   "Europe",
+   "India"
+  ]
+ },
+ {
+  "name": "ElevenLabs",
+  "ats": "ashby",
+  "token": "elevenlabs",
+  "industries": [
+   "ai",
+   "media"
+  ],
+  "regions": [
+   "Remote",
+   "US",
+   "Europe",
+   "India"
+  ]
+ },
+ {
+  "name": "Glean",
+  "ats": "greenhouse",
+  "token": "gleanwork",
+  "industries": [
+   "ai",
+   "saas"
+  ],
+  "regions": [
+   "US",
+   "India",
+   "Remote"
+  ]
+ },
+ {
+  "name": "Harvey",
+  "ats": "ashby",
+  "token": "harvey",
+  "industries": [
+   "ai",
+   "legaltech"
+  ],
+  "regions": [
+   "Remote",
+   "US",
+   "Europe",
+   "India"
+  ]
+ },
+ {
+  "name": "Writer",
+  "ats": "ashby",
+  "token": "writer",
+  "industries": [
+   "ai",
+   "saas"
+  ],
+  "regions": [
+   "Remote",
+   "US",
+   "Europe",
+   "India"
+  ]
+ },
+ {
+  "name": "Discord",
+  "ats": "greenhouse",
+  "token": "discord",
+  "industries": [
+   "social",
+   "consumer"
+  ],
+  "regions": [
+   "US",
+   "Remote"
+  ]
+ },
+ {
+  "name": "Spotify",
+  "ats": "lever",
+  "token": "spotify",
+  "industries": [
+   "media",
+   "consumer"
+  ],
+  "regions": [
+   "Remote",
+   "US",
+   "Europe",
+   "India"
+  ]
+ },
+ {
+  "name": "Squarespace",
+  "ats": "greenhouse",
+  "token": "squarespace",
+  "industries": [
+   "saas",
+   "e-commerce"
+  ],
+  "regions": [
+   "Remote",
+   "US",
+   "Europe",
+   "India"
+  ]
+ },
+ {
+  "name": "Faire",
+  "ats": "greenhouse",
+  "token": "faire",
+  "industries": [
+   "e-commerce",
+   "marketplace",
+   "yc"
+  ],
+  "regions": [
+   "Remote",
+   "US",
+   "Europe",
+   "India"
+  ]
+ },
+ {
+  "name": "Flexport",
+  "ats": "greenhouse",
+  "token": "flexport",
+  "industries": [
+   "logistics"
+  ],
+  "regions": [
+   "Remote",
+   "US",
+   "Europe",
+   "India"
+  ]
+ },
+ {
+  "name": "Nuro",
+  "ats": "greenhouse",
+  "token": "nuro",
+  "industries": [
+   "autonomous vehicles"
+  ],
+  "regions": [
+   "US",
+   "Remote"
+  ]
+ },
+ {
+  "name": "Waymo",
+  "ats": "greenhouse",
+  "token": "waymo",
+  "industries": [
+   "autonomous vehicles"
+  ],
+  "regions": [
+   "US",
+   "Remote"
+  ]
+ },
+ {
+  "name": "Peloton",
+  "ats": "greenhouse",
+  "token": "peloton",
+  "industries": [
+   "consumer",
+   "health"
+  ],
+  "regions": [
+   "US",
+   "Remote"
+  ]
+ },
+ {
+  "name": "Oura",
+  "ats": "greenhouse",
+  "token": "oura",
+  "industries": [
+   "health",
+   "hardware"
+  ],
+  "regions": [
+   "Remote",
+   "US",
+   "Europe",
+   "India"
+  ]
+ },
+ {
+  "name": "Calm",
+  "ats": "greenhouse",
+  "token": "calm",
+  "industries": [
+   "health",
+   "consumer"
+  ],
+  "regions": [
+   "US",
+   "Remote"
+  ]
+ },
+ {
+  "name": "Coursera",
+  "ats": "greenhouse",
+  "token": "coursera",
+  "industries": [
+   "edtech"
+  ],
+  "regions": [
+   "Remote",
+   "US",
+   "Europe",
+   "India"
+  ]
+ },
+ {
+  "name": "Khan Academy",
+  "ats": "greenhouse",
+  "token": "khanacademy",
+  "industries": [
+   "edtech",
+   "nonprofit"
+  ],
+  "regions": [
+   "Remote",
+   "US",
+   "Europe",
+   "India"
+  ]
+ },
+ {
+  "name": "Tripadvisor",
+  "ats": "greenhouse",
+  "token": "tripadvisor",
+  "industries": [
+   "travel"
+  ],
+  "regions": [
+   "Remote",
+   "US",
+   "Europe",
+   "India"
+  ]
+ },
+ {
+  "name": "Roblox",
+  "ats": "greenhouse",
+  "token": "roblox",
+  "industries": [
+   "gaming"
+  ],
+  "regions": [
+   "Remote",
+   "US",
+   "Europe",
+   "India"
+  ]
+ },
+ {
+  "name": "Epic Games",
+  "ats": "greenhouse",
+  "token": "epicgames",
+  "industries": [
+   "gaming"
+  ],
+  "regions": [
+   "Remote",
+   "US",
+   "Europe",
+   "India"
+  ]
+ },
+ {
+  "name": "Twitch",
+  "ats": "greenhouse",
+  "token": "twitch",
+  "industries": [
+   "media",
+   "gaming"
+  ],
+  "regions": [
+   "US",
+   "Remote"
+  ]
+ },
+ {
+  "name": "Medium",
+  "ats": "greenhouse",
+  "token": "medium",
+  "industries": [
+   "media"
+  ],
+  "regions": [
+   "Remote",
+   "US",
+   "Europe",
+   "India"
+  ]
+ },
+ {
+  "name": "Substack",
+  "ats": "ashby",
+  "token": "substack",
+  "industries": [
+   "media"
+  ],
+  "regions": [
+   "US",
+   "Remote"
+  ]
+ },
+ {
+  "name": "Patreon",
+  "ats": "ashby",
+  "token": "patreon",
+  "industries": [
+   "media",
+   "creator economy"
+  ],
+  "regions": [
+   "US",
+   "Remote"
+  ]
+ },
+ {
+  "name": "Calendly",
+  "ats": "greenhouse",
+  "token": "calendly",
+  "industries": [
+   "saas",
+   "productivity"
+  ],
+  "regions": [
+   "Remote",
+   "US",
+   "Europe",
+   "India"
+  ]
+ },
+ {
+  "name": "ClickUp",
+  "ats": "ashby",
+  "token": "clickup",
+  "industries": [
+   "saas",
+   "productivity"
+  ],
+  "regions": [
+   "Remote",
+   "US",
+   "Europe",
+   "India"
+  ]
+ },
+ {
+  "name": "Smartsheet",
+  "ats": "greenhouse",
+  "token": "smartsheet",
+  "industries": [
+   "saas",
+   "productivity"
+  ],
+  "regions": [
+   "Remote",
+   "US",
+   "Europe",
+   "India"
+  ]
+ },
+ {
+  "name": "Box",
+  "ats": "greenhouse",
+  "token": "boxinc",
+  "industries": [
+   "saas",
+   "cloud"
+  ],
+  "regions": [
+   "Remote",
+   "US",
+   "Europe",
+   "India"
+  ]
+ },
+ {
+  "name": "Toptal",
+  "ats": "lever",
+  "token": "toptal",
+  "industries": [
+   "marketplace",
+   "hr tech"
+  ],
+  "regions": [
+   "Remote",
+   "US",
+   "Europe",
+   "India"
+  ]
+ },
+ {
+  "name": "Turing",
+  "ats": "greenhouse",
+  "token": "turing",
+  "industries": [
+   "marketplace",
+   "ai"
+  ],
+  "regions": [
+   "Remote",
+   "US",
+   "Europe",
+   "India"
+  ]
+ },
+ {
+  "name": "Vanta",
+  "ats": "ashby",
+  "token": "vanta",
+  "industries": [
+   "security",
+   "saas",
+   "yc"
+  ],
+  "regions": [
+   "Remote",
+   "US",
+   "Europe",
+   "India"
+  ]
+ },
+ {
+  "name": "Algolia",
+  "ats": "greenhouse",
+  "token": "algolia",
+  "industries": [
+   "developer tools",
+   "search",
+   "yc"
+  ],
+  "regions": [
+   "Remote",
+   "US",
+   "Europe",
+   "India"
+  ]
+ },
+ {
+  "name": "Checkr",
+  "ats": "greenhouse",
+  "token": "checkr",
+  "industries": [
+   "hr tech",
+   "yc"
+  ],
+  "regions": [
+   "US",
+   "Remote"
+  ]
+ },
+ {
+  "name": "Ironclad",
+  "ats": "ashby",
+  "token": "ironcladhq",
+  "industries": [
+   "legaltech",
+   "saas",
+   "yc"
+  ],
+  "regions": [
+   "US",
+   "Remote"
+  ]
+ },
+ {
+  "name": "Instawork",
+  "ats": "greenhouse",
+  "token": "instawork",
+  "industries": [
+   "marketplace",
+   "hr tech",
+   "yc"
+  ],
+  "regions": [
+   "US",
+   "Remote"
+  ]
+ },
+ {
+  "name": "Pylon",
+  "ats": "ashby",
+  "token": "pylon",
+  "industries": [
+   "saas",
+   "customer support",
+   "yc"
+  ],
+  "regions": [
+   "US",
+   "Remote"
+  ]
+ },
+ {
+  "name": "Hightouch",
+  "ats": "ashby",
+  "token": "hightouch",
+  "industries": [
+   "data",
+   "martech",
+   "yc"
+  ],
+  "regions": [
+   "Remote",
+   "US",
+   "Europe",
+   "India"
+  ]
+ },
+ {
+  "name": "Clipboard Health",
+  "ats": "ashby",
+  "token": "clipboard",
+  "industries": [
+   "healthtech",
+   "marketplace",
+   "yc"
+  ],
+  "regions": [
+   "Remote",
+   "US",
+   "Europe",
+   "India"
+  ]
+ },
+ {
+  "name": "Fleetworks",
+  "ats": "ashby",
+  "token": "fleetworks",
+  "industries": [
+   "logistics",
+   "yc"
+  ],
+  "regions": [
+   "US",
+   "Remote"
+  ]
+ },
+ {
+  "name": "Merge",
+  "ats": "ashby",
+  "token": "merge",
+  "industries": [
+   "developer tools",
+   "yc"
+  ],
+  "regions": [
+   "US",
+   "Remote"
+  ]
+ },
+ {
+  "name": "Modal",
+  "ats": "ashby",
+  "token": "modal",
+  "industries": [
+   "ai",
+   "cloud"
+  ],
+  "regions": [
+   "US",
+   "Remote"
+  ]
+ },
+ {
+  "name": "Baseten",
+  "ats": "ashby",
+  "token": "baseten",
+  "industries": [
+   "ai",
+   "cloud"
+  ],
+  "regions": [
+   "US",
+   "Remote"
+  ]
+ },
+ {
+  "name": "Together AI",
+  "ats": "greenhouse",
+  "token": "togetherai",
+  "industries": [
+   "ai",
+   "cloud"
+  ],
+  "regions": [
+   "US",
+   "Remote"
+  ]
+ },
+ {
+  "name": "Decagon",
+  "ats": "ashby",
+  "token": "decagon",
+  "industries": [
+   "ai",
+   "customer support"
+  ],
+  "regions": [
+   "US",
+   "Remote"
+  ]
+ },
+ {
+  "name": "Sierra",
+  "ats": "ashby",
+  "token": "sierra",
+  "industries": [
+   "ai",
+   "customer support"
+  ],
+  "regions": [
+   "US",
+   "Remote"
+  ]
+ },
+ {
+  "name": "Attio",
+  "ats": "ashby",
+  "token": "attio",
+  "industries": [
+   "saas",
+   "crm"
+  ],
+  "regions": [
+   "Europe",
+   "US",
+   "Remote"
+  ]
+ },
+ {
+  "name": "Composio",
+  "ats": "ashby",
+  "token": "composio",
+  "industries": [
+   "ai",
+   "developer tools"
+  ],
+  "regions": [
+   "India",
    "US"
   ]
  }

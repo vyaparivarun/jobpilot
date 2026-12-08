@@ -3,7 +3,7 @@ import { normalizeHimalayas, normalizeWeWorkRemotely, wwrFeedFor, job } from "@/
 import { planRequests } from "@/lib/jobs/sources";
 import type { Preferences } from "@/lib/validation";
 
-const prefs: Preferences = { jobType: "full-time", function: "Product Management", seniority: "associate", locations: ["Delhi"], remote: "any", industries: [], targetCompanies: [], brief: "", excludeKeywords: [] };
+const prefs: Preferences = { jobType: "full-time", function: "Product Management", seniority: "associate", locations: ["Delhi"], remote: "any", industries: [], targetCompanies: [], brief: "", excludeKeywords: [], dailyAutoSearch: true };
 
 describe("Himalayas", () => {
   it("normalises jobs and keeps the Himalayas apply link", () => {

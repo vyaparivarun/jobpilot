@@ -301,7 +301,30 @@ describe.skipIf(!mongoUri)("API end-to-end", () => {
       expect((await GET(new Request(APP + "/api/cron/advance", { headers: { authorization: "Bearer wrong-secret-0123456789" } }))).status).toBe(401);
       const ok = await GET(new Request(APP + "/api/cron/advance", { headers: { authorization: `Bearer ${process.env.CRON_SECRET}` } }));
       expect(ok.status).toBe(200);
-      expect(await ok.json()).toMatchObject({ advanced: 0 });
+      expect(await ok.json()).toMatchObject({ advanced: 0, started: 0 });
+
+      // Daily auto-search: starts for opted-in users with no search in the last 20 hours, then runs it.
+      const { getDb } = await import("@/lib/db");
+      const db = await getDb();
+      await db.collection("searches").updateMany({}, { $set: { createdAt: new Date(Date.now() - 2 * 86400000) } });
+      const fetchSpy = fakeJobBoards();
+      setLlmForTests(null);
+      try {
+        const auth = { headers: { authorization: `Bearer ${process.env.CRON_SECRET}` } };
+        const daily = await (await GET(new Request(APP + "/api/cron/advance?start=1", auth))).json();
+        expect(daily.started).toBe(1);
+        expect(daily.pending).toBe(0);
+        expect(await db.collection("searches").countDocuments({ trigger: "daily", status: "completed" })).toBe(1);
+        // not started twice the same day
+        expect((await (await GET(new Request(APP + "/api/cron/advance?start=1", auth))).json()).started).toBe(0);
+        // opting out stops it
+        await db.collection("searches").updateMany({}, { $set: { createdAt: new Date(Date.now() - 2 * 86400000) } });
+        await db.collection("preferences").updateMany({}, { $set: { dailyAutoSearch: false } });
+        expect((await (await GET(new Request(APP + "/api/cron/advance?start=1", auth))).json()).started).toBe(0);
+        await db.collection("preferences").updateMany({}, { $unset: { dailyAutoSearch: "" } });
+      } finally {
+        fetchSpy.mockRestore();
+      }
     } finally {
       delete process.env.CRON_SECRET;
       resetEnvCache();

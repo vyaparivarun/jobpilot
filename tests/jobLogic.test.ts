@@ -3,7 +3,7 @@ import registry from "@/lib/jobs/companies.json";
 import * as logic from "@/lib/jobs/logic.js";
 
 const L = logic as unknown as Record<string, (...a: any[]) => any>;
-const prefs = { function: "Product Management", seniority: "associate", locations: ["Delhi"], remote: "any", targetCompanies: ["Zepto"], industries: ["fintech"], excludeKeywords: ["night shift"] };
+const prefs = { function: "Product Management", seniority: "associate", locations: ["Delhi"], remote: "any", targetCompanies: ["Groww"], industries: ["fintech"], excludeKeywords: ["night shift"] };
 const recent = new Date(Date.now() - 2 * 86400000).toISOString();
 
 describe("source normalisers", () => {
@@ -70,7 +70,7 @@ describe("dedupe and ranking", () => {
 describe("company selection", () => {
   it("puts user target companies first, then industry matches", () => {
     const picked = L.selectCompanies!(registry, prefs, 5);
-    expect(picked[0].name).toBe("Zepto");
+    expect(picked[0].name).toBe("Groww");
     expect(picked.slice(1).some((c: { industries: string[] }) => c.industries.includes("fintech"))).toBe(true);
   });
   it("registry entries are well formed", () => {

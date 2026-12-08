@@ -17,7 +17,7 @@
 import { ObjectId, type Document, type WithId } from "mongodb";
 import { getDb } from "./db";
 import { decryptString, encryptString } from "./crypto";
-import { audit, attachTailored, findJobByFingerprint, getPreferences, getResumeLines, searchView, storeJobs, type TailoredInput } from "./repo";
+import { audit, attachTailored, createSearch, findJobByFingerprint, getPreferences, getResumeLines, searchView, storeJobs, type TailoredInput } from "./repo";
 import { getLlm, LlmRateLimited, type Llm } from "./agents/llm";
 import { factChecker, matchAnalyst, resumeAnalyst, resumeTailor, searchStrategist, type Profile, type SearchPlan, type Tailored } from "./agents/agents";
 import { fetchSource, planRequests, type NormalizedJob, type SourceKeys } from "./jobs/sources";
@@ -297,6 +297,29 @@ async function work(doc: WithId<Document>, budgetMs: number) {
   }
 }
 
+/** Starts the daily search for every user who opted in and has not had a search in the last 20 hours. */
+export async function startDailySearches(limit = 500) {
+  const db = await getDb();
+  const since = new Date(Date.now() - 20 * 60 * 60_000);
+  const prefs = await db.collection("preferences").find({ dailyAutoSearch: { $ne: false } }, { projection: { userId: 1 } }).limit(limit).toArray();
+  let started = 0;
+  for (const p of prefs) {
+    const userId = p.userId as ObjectId;
+    const [hasResume, recent] = await Promise.all([
+      db.collection("resumes").countDocuments({ userId }, { limit: 1 }),
+      db.collection("searches").countDocuments({ userId, createdAt: { $gt: since } }, { limit: 1 }),
+    ]);
+    if (!hasResume || recent) continue;
+    try {
+      await createSearch(userId.toHexString(), "daily");
+      started++;
+    } catch {
+      // a search is already running for this user
+    }
+  }
+  return started;
+}
+
 /** Cron backstop: resumes due searches and fails ones that have been stuck for a day. */
 export async function advanceDueSearches(budgetMs = 45_000) {
   const db = await getDb();
@@ -318,5 +341,6 @@ export async function advanceDueSearches(budgetMs = 45_000) {
     const r = await advanceSearch(s._id.toHexString(), { budgetMs: Math.min(left, 15_000) });
     if (r.advanced) advanced++;
   }
-  return { advanced, timedOut: stale.modifiedCount };
+  const pending = await db.collection("searches").countDocuments({ status: "running" });
+  return { advanced, timedOut: stale.modifiedCount, pending };
 }

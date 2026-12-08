@@ -22,6 +22,7 @@ export const preferencesSchema = z.object({
   targetCompanies: z.array(text(80).pipe(z.string().min(2))).max(25).default([]),
   brief: text(500).default(""), // the "single comment" of what job they want
   excludeKeywords: z.array(text(40).pipe(z.string().min(2))).max(20).default([]),
+  dailyAutoSearch: z.boolean().default(true),
 });
 export type Preferences = z.infer<typeof preferencesSchema>;
 

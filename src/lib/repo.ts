@@ -133,6 +133,7 @@ export async function getPreferences(userId: string): Promise<Preferences | null
     targetCompanies: p.targetCompanies ?? [],
     excludeKeywords: p.excludeKeywords ?? [],
     brief: p.briefEnc ? decryptString(p.briefEnc) : "",
+    dailyAutoSearch: p.dailyAutoSearch !== false,
   };
 }
 
@@ -140,7 +141,7 @@ export async function getPreferences(userId: string): Promise<Preferences | null
 const SEARCH_STALE_MS = 6 * 60 * 60_000;
 
 /** Creates a search that the in-app agent pipeline advances step by step (see lib/pipeline.ts). */
-export async function createSearch(userId: string) {
+export async function createSearch(userId: string, trigger: "user" | "daily" = "user") {
   const db = await getDb();
   const _id = oid(userId);
   const running = await db.collection("searches").findOne({ userId: _id, status: "running", createdAt: { $gt: new Date(Date.now() - SEARCH_STALE_MS) } });
@@ -153,10 +154,11 @@ export async function createSearch(userId: string) {
     state: { cursor: 0, tailorQueue: [], tailorIdx: 0 },
     stats: {},
     errorCount: 0,
+    trigger,
     createdAt: now,
     updatedAt: now,
   });
-  await audit(db, _id, "search.start", { searchId: r.insertedId });
+  await audit(db, _id, "search.start", { searchId: r.insertedId, trigger });
   return r.insertedId.toHexString();
 }
 

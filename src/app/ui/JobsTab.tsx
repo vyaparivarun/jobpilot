@@ -191,6 +191,7 @@ export function JobsTab({ me, scope, setScope, notify, onChanged }: {
           {status === "new" && <Button icon={<StarRegular />} onClick={() => bulk("shortlisted")}>Shortlist</Button>}
           {(status === "new" || status === "shortlisted") && <Button icon={<DismissRegular />} onClick={() => bulk("dismissed")}>Dismiss</Button>}
           {status === "approved" && <Button icon={<SendRegular />} onClick={() => bulk("applied")}>Mark applied</Button>}
+          {status === "approved" && <Button icon={<DismissRegular />} onClick={() => bulk("dismissed")}>Remove from queue</Button>}
           {(status === "dismissed" || status === "shortlisted") && <Button icon={<ArrowUndoRegular />} onClick={() => bulk("new")}>Move back to New</Button>}
           <Button appearance="subtle" onClick={() => setSelected(new Set())}>Clear selection</Button>
         </div>

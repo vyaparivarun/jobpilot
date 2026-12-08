@@ -23,7 +23,8 @@ const schema = z.object({
   // Vercel sends this as a Bearer token to the cron route.
   CRON_SECRET: z.string().min(16).optional().or(z.literal("")),
   APP_URL: z.url(),
-  FIREBASE_PROJECT_ID: z.string().regex(/^[a-z0-9-]{4,40}$/, "Firebase project id"),
+  // Optional so the rest of the app (and DB health) works before sign-in is configured.
+  FIREBASE_PROJECT_ID: z.string().regex(/^[a-z0-9-]{4,40}$/, "Firebase project id").optional().or(z.literal("")),
   DAILY_APPROVAL_CAP: z.coerce.number().int().min(1).max(100).default(25),
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
 });

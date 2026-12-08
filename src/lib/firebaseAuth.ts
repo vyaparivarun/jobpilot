@@ -23,6 +23,7 @@ const MAX_AUTH_AGE_SEC = 10 * 60;
 /** Verifies a Firebase ID token and requires that the user signed in with Google within the last 10 minutes. */
 export async function verifyFirebaseIdToken(idToken: string, nowSec = Math.floor(Date.now() / 1000)): Promise<GoogleIdentity> {
   const projectId = env().FIREBASE_PROJECT_ID;
+  if (!projectId) throw new HttpError(503, "Google sign-in is not configured yet");
   let payload: JWTPayload;
   try {
     jwks ??= createRemoteJWKSet(JWKS_URL, { cacheMaxAge: 6 * 3600_000 });

@@ -29,7 +29,7 @@ export type Stage = "profile" | "plan" | "fetch" | "rank" | "tailor" | "finalize
 
 export const LIMITS = {
   fetchPerUnit: 12,
-  maxCompanies: 40,
+  maxCompanies: 80,
   rankTop: 40,
   maxTailored: 6,
   minTailorScore: 55,

@@ -13,4 +13,4 @@
 | LinkedIn, Naukri | — | Not used | Their terms prohibit scraping and automated applications. The UI links users to them instead. |
 | Workday career sites | — | Not used by default | No official public API; add specific employers only where their terms allow it. |
 
-The company registry (`n8n/lib/companies.json`) is a seed list of employers with public ATS boards. Add entries (`name`, `ats`, `token`, `industries`, `regions`) to widen coverage; unknown or moved boards fail softly and are counted in the run stats.
+The company registry (`src/lib/jobs/companies.json`) is a seed list of employers with public ATS boards. Add entries (`name`, `ats`, `token`, `industries`, `regions`) to widen coverage; unknown or moved boards fail softly and are counted in the run stats.

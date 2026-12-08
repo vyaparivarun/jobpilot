@@ -33,13 +33,13 @@ export const jobStatusSchema = z.object({
   status: z.enum(["new", "shortlisted", "approved", "applied", "rejected", "dismissed"]),
 });
 
-// ----- n8n callback payload -----
+// ----- jobs produced by the agent pipeline (validated before storage) -----
 const tailoredBullet = z.object({
   text: text(600).pipe(z.string().min(3)),
   sourceLines: z.array(z.number().int().min(0).max(2000)).min(1).max(6),
 });
 
-export const callbackJobSchema = z.object({
+export const pipelineJobSchema = z.object({
   source: z.string().max(40),
   sourceId: z.string().max(200),
   title: text(200).pipe(z.string().min(1)),
@@ -63,13 +63,5 @@ export const callbackJobSchema = z.object({
     })
     .optional(),
 });
-export type CallbackJob = z.infer<typeof callbackJobSchema>;
+export type PipelineJob = z.infer<typeof pipelineJobSchema>;
 
-export const callbackSchema = z.object({
-  searchId: z.string().regex(/^[a-f0-9]{24}$/),
-  status: z.enum(["running", "completed", "failed"]),
-  stats: z.record(z.string().max(40), z.number().int().min(0)).optional(),
-  error: text(500).optional(),
-  jobs: z.array(callbackJobSchema).max(200).default([]),
-});
-export type CallbackPayload = z.infer<typeof callbackSchema>;

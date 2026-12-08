@@ -1,13 +1,11 @@
 import { requireSession } from "@/lib/auth";
-import { createSearch, getPreferences, getResumeLines, listSearches, markSearch } from "@/lib/repo";
+import { createSearch, getPreferences, getResumeLines, listSearches } from "@/lib/repo";
 import { assertSameOrigin, handler, HttpError, json } from "@/lib/http";
 import { rateLimit } from "@/lib/rateLimit";
-import { triggerN8nSearch } from "@/lib/n8n";
-import { hmacSha256Hex } from "@/lib/crypto";
-import { env } from "@/lib/env";
 
 export const runtime = "nodejs";
 
+/** Creates a search. The dashboard then drives it with POST /api/searches/:id/step. */
 export const POST = handler(async (req: Request) => {
   assertSameOrigin(req);
   const s = await requireSession();
@@ -16,20 +14,6 @@ export const POST = handler(async (req: Request) => {
   if (!lines) throw new HttpError(400, "Upload your resume first");
   if (!prefs) throw new HttpError(400, "Save your job preferences first");
   const searchId = await createSearch(s.userId);
-  try {
-    await triggerN8nSearch({
-      searchId,
-      userRef: hmacSha256Hex(env().N8N_CALLBACK_SECRET, s.userId).slice(0, 16),
-      preferences: prefs,
-      resume: { lines },
-      callbackUrl: new URL("/api/webhooks/n8n", env().APP_URL).toString(),
-      limits: { maxJobs: 60, maxTailored: 6 }, // small enough for free-tier LLM rate limits
-    });
-    await markSearch(searchId, "running");
-  } catch (e) {
-    await markSearch(searchId, "failed", { error: e instanceof HttpError ? e.message : "Could not start the search" });
-    throw e;
-  }
   return json({ ok: true, searchId }, { status: 202 });
 });
 

@@ -29,7 +29,7 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
-  serverExternalPackages: ["mongodb", "exceljs", "bcryptjs"],
+  serverExternalPackages: ["mongodb", "exceljs"],
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

@@ -10,9 +10,18 @@ const schema = z.object({
   MONGODB_DB: z.string().min(1).default("jobpilot"),
   SESSION_SECRET: b64Key,
   ENCRYPTION_KEY: b64Key,
-  N8N_WEBHOOK_URL: z.url().optional().or(z.literal("")),
-  N8N_WEBHOOK_TOKEN: z.string().min(24).optional().or(z.literal("")),
-  N8N_CALLBACK_SECRET: z.string().min(24),
+  // Optional: without an LLM key the search still runs, using transparent heuristics and no tailoring.
+  LLM_PROVIDER: z.enum(["gemini", "groq"]).default("gemini"),
+  GEMINI_API_KEY: z.string().optional(),
+  GEMINI_MODEL: z.string().default("gemini-3-flash-preview"),
+  GROQ_API_KEY: z.string().optional(),
+  GROQ_MODEL: z.string().default("llama-3.3-70b-versatile"),
+  // Optional free job-API keys; public ATS boards and remote job feeds work without them.
+  ADZUNA_APP_ID: z.string().optional(),
+  ADZUNA_APP_KEY: z.string().optional(),
+  JOOBLE_API_KEY: z.string().optional(),
+  // Vercel sends this as a Bearer token to the cron route.
+  CRON_SECRET: z.string().min(16).optional().or(z.literal("")),
   APP_URL: z.url(),
   FIREBASE_PROJECT_ID: z.string().regex(/^[a-z0-9-]{4,40}$/, "Firebase project id"),
   DAILY_APPROVAL_CAP: z.coerce.number().int().min(1).max(100).default(25),

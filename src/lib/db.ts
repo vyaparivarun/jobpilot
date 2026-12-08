@@ -17,7 +17,9 @@ async function ensureIndexes(db: Db) {
     db.collection("jobs").createIndex({ searchId: 1 }),
     db.collection("audit").createIndex({ userId: 1, at: -1 }),
     db.collection("rate_limits").createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
-    db.collection("webhook_nonces").createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
+    db.collection("search_candidates").createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
+    db.collection("search_candidates").createIndex({ searchId: 1 }),
+    db.collection("searches").createIndex({ status: 1, nextRunAt: 1 }),
   ]);
 }
 

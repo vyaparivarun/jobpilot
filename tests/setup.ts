@@ -3,9 +3,6 @@ import { vi } from "vitest";
 
 process.env.SESSION_SECRET ??= randomBytes(32).toString("base64");
 process.env.ENCRYPTION_KEY ??= randomBytes(32).toString("base64");
-process.env.N8N_CALLBACK_SECRET ??= "test-callback-secret-0123456789abcdef";
-process.env.N8N_WEBHOOK_URL ??= "https://n8n.test/webhook/jobpilot-search";
-process.env.N8N_WEBHOOK_TOKEN ??= "test-webhook-token-0123456789abcdef";
 process.env.APP_URL ??= "https://jobpilot.test";
 process.env.MONGODB_URI ??= "mongodb://127.0.0.1:1/unused";
 process.env.MONGODB_DB ??= `jobpilot_test_${Date.now()}`;

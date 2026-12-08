@@ -4,7 +4,7 @@ import { getDb } from "./db";
 import { blindIndex, decryptBuffer, decryptString, encryptBuffer, encryptString, sha256 } from "./crypto";
 import { HttpError } from "./http";
 import { factCheckBullets, type FactIssue } from "./factCheck";
-import type { CallbackJob, CallbackPayload, Preferences } from "./validation";
+import type { PipelineJob, Preferences } from "./validation";
 import { env } from "./env";
 
 const oid = (id: string) => {
@@ -57,6 +57,7 @@ export async function deleteAccount(userId: string) {
     db.collection("preferences").deleteMany({ userId: _id }),
     db.collection("searches").deleteMany({ userId: _id }),
     db.collection("jobs").deleteMany({ userId: _id }),
+    db.collection("search_candidates").deleteMany({ userId: _id }),
     db.collection("audit").deleteMany({ userId: _id }),
   ]);
   await db.collection("users").deleteOne({ _id });
@@ -136,12 +137,25 @@ export async function getPreferences(userId: string): Promise<Preferences | null
 }
 
 // ---------------- searches ----------------
+const SEARCH_STALE_MS = 6 * 60 * 60_000;
+
+/** Creates a search that the in-app agent pipeline advances step by step (see lib/pipeline.ts). */
 export async function createSearch(userId: string) {
   const db = await getDb();
   const _id = oid(userId);
-  const running = await db.collection("searches").findOne({ userId: _id, status: { $in: ["queued", "running"] }, createdAt: { $gt: new Date(Date.now() - 30 * 60_000) } });
+  const running = await db.collection("searches").findOne({ userId: _id, status: "running", createdAt: { $gt: new Date(Date.now() - SEARCH_STALE_MS) } });
   if (running) throw new HttpError(409, "A search is already running. Results will appear shortly.");
-  const r = await db.collection("searches").insertOne({ userId: _id, status: "queued", createdAt: new Date(), stats: {} });
+  const now = new Date();
+  const r = await db.collection("searches").insertOne({
+    userId: _id,
+    status: "running",
+    stage: "profile",
+    state: { cursor: 0, tailorQueue: [], tailorIdx: 0 },
+    stats: {},
+    errorCount: 0,
+    createdAt: now,
+    updatedAt: now,
+  });
   await audit(db, _id, "search.start", { searchId: r.insertedId });
   return r.insertedId.toHexString();
 }
@@ -151,65 +165,49 @@ export async function markSearch(searchId: string, status: string, extra: Record
   await db.collection("searches").updateOne({ _id: oid(searchId) }, { $set: { status, ...extra, updatedAt: new Date() } });
 }
 
-export async function listSearches(userId: string) {
-  const db = await getDb();
-  const rows = await db.collection("searches").find({ userId: oid(userId) }).sort({ createdAt: -1 }).limit(10).toArray();
-  return rows.map((s) => ({ id: s._id.toHexString(), status: s.status as string, createdAt: s.createdAt as Date, stats: s.stats ?? {}, error: s.error as string | undefined }));
+export function searchView(s: Record<string, any>) {
+  return {
+    id: (s._id as ObjectId).toHexString(),
+    status: s.status as string,
+    stage: s.stage as string | undefined,
+    createdAt: s.createdAt as Date,
+    stats: (s.stats ?? {}) as Record<string, number>,
+    error: s.error as string | undefined,
+    nextRunAt: (s.nextRunAt ?? undefined) as Date | undefined,
+  };
 }
 
-// ---------------- jobs ----------------
+export async function listSearches(userId: string) {
+  const db = await getDb();
+  const rows = await db.collection("searches").find({ userId: oid(userId) }, { projection: { state: 0 } }).sort({ createdAt: -1 }).limit(10).toArray();
+  return rows.map(searchView);
+}
+
 export function jobFingerprint(j: { company: string; title: string; location?: string }) {
   const n = (s: string) => s.toLowerCase().replace(/[^a-z0-9+#]+/g, " ").trim();
   return sha256(`${n(j.company)}|${n(j.title)}|${n((j.location ?? "").split(/[,;/]/)[0] ?? "")}`);
 }
 
-/** Applies n8n results: validates tailoring against the resume independently before storing. */
-export async function applyCallback(payload: CallbackPayload) {
-  const db = await getDb();
-  const search = await db.collection("searches").findOne({ _id: oid(payload.searchId) });
-  if (!search) throw new HttpError(404, "Unknown search");
-  if (search.status === "completed" || search.status === "failed") throw new HttpError(409, "Search already finalised");
-  const userId = search.userId as ObjectId;
-  const lines = (await getResumeLines(userId.toHexString())) ?? [];
-
-  let stored = 0;
-  let flagged = 0;
-  for (const j of payload.jobs) {
-    const doc = buildJobDoc(j, lines);
-    if (doc.tailoredFlags > 0) flagged++;
-    await db.collection("jobs").updateOne(
-      { userId, fingerprint: doc.fingerprint },
-      {
-        $set: { ...doc.fields, searchId: search._id, updatedAt: new Date() },
-        $setOnInsert: { userId, fingerprint: doc.fingerprint, status: "new", createdAt: new Date() },
-      },
-      { upsert: true },
-    );
-    stored++;
-  }
-  await db.collection("searches").updateOne(
-    { _id: search._id },
-    { $set: { status: payload.status, stats: { ...(payload.stats ?? {}), stored, flagged }, error: payload.error, updatedAt: new Date() } },
-  );
-  return { stored, flagged };
+export interface TailoredInput {
+  summary: string;
+  bullets: { text: string; sourceLines: number[] }[];
+  coverNote: string;
+  factCheck?: { passed: boolean; issues: string[] };
 }
 
-export function buildJobDoc(j: CallbackJob, lines: string[]) {
-  let tailoredEnc: string | undefined;
-  let issues: FactIssue[] = [];
-  if (j.tailored) {
-    issues = factCheckBullets(lines, j.tailored.bullets);
-    const flaggedIdx = new Set(issues.map((i) => i.bullet));
-    const tailored = {
-      ...j.tailored,
-      bullets: j.tailored.bullets.map((b, i) => ({ ...b, flagged: flaggedIdx.has(i) })),
-      serverFactCheck: issues,
-    };
-    tailoredEnc = encryptString(JSON.stringify(tailored));
-  }
+/** Runs the deterministic server fact check over AI tailoring and encrypts the result. */
+export function sealTailored(t: TailoredInput, lines: string[]) {
+  const issues = factCheckBullets(lines, t.bullets);
+  const flaggedIdx = new Set(issues.map((i) => i.bullet));
+  const tailored = { ...t, bullets: t.bullets.map((b, i) => ({ ...b, flagged: flaggedIdx.has(i) })), serverFactCheck: issues };
+  return { tailoredEnc: encryptString(JSON.stringify(tailored)), flags: issues.length };
+}
+
+export function buildJobDoc(j: PipelineJob, lines: string[]) {
+  const sealed = j.tailored ? sealTailored(j.tailored, lines) : null;
   return {
     fingerprint: jobFingerprint(j),
-    tailoredFlags: issues.length,
+    tailoredFlags: sealed?.flags ?? 0,
     fields: {
       source: j.source,
       sourceId: j.sourceId,
@@ -225,11 +223,42 @@ export function buildJobDoc(j: CallbackJob, lines: string[]) {
       score: Math.round(j.score),
       matchReasons: j.matchReasons,
       gaps: j.gaps,
-      hasTailored: Boolean(tailoredEnc),
-      tailoredFlags: issues.length,
-      ...(tailoredEnc ? { tailoredEnc } : {}),
+      ...(sealed ? { hasTailored: true, tailoredFlags: sealed.flags, tailoredEnc: sealed.tailoredEnc } : {}),
     },
   };
+}
+
+/** Upserts ranked jobs for a user. Keeps the user's status and any earlier tailoring on re-found jobs. */
+export async function storeJobs(userId: ObjectId, searchId: ObjectId, jobs: PipelineJob[], lines: string[]) {
+  const db = await getDb();
+  const fingerprints: string[] = [];
+  for (const j of jobs) {
+    const doc = buildJobDoc(j, lines);
+    const insertOnly: Record<string, unknown> = { userId, fingerprint: doc.fingerprint, status: "new", createdAt: new Date() };
+    if (!("hasTailored" in doc.fields)) Object.assign(insertOnly, { hasTailored: false, tailoredFlags: 0 });
+    await db.collection("jobs").updateOne(
+      { userId, fingerprint: doc.fingerprint },
+      { $set: { ...doc.fields, searchId, updatedAt: new Date() }, $setOnInsert: insertOnly },
+      { upsert: true },
+    );
+    fingerprints.push(doc.fingerprint);
+  }
+  return fingerprints;
+}
+
+export async function findJobByFingerprint(userId: ObjectId, fingerprint: string) {
+  const db = await getDb();
+  return db.collection("jobs").findOne({ userId, fingerprint }, { projection: { title: 1, company: 1, location: 1, description: 1 } });
+}
+
+export async function attachTailored(userId: ObjectId, fingerprint: string, t: TailoredInput, lines: string[]) {
+  const db = await getDb();
+  const sealed = sealTailored(t, lines);
+  await db.collection("jobs").updateOne(
+    { userId, fingerprint },
+    { $set: { tailoredEnc: sealed.tailoredEnc, hasTailored: true, tailoredFlags: sealed.flags, updatedAt: new Date() } },
+  );
+  return sealed.flags;
 }
 
 export interface JobListItem {

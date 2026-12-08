@@ -10,7 +10,7 @@ import { setFirebaseKeysForTests } from "@/lib/firebaseAuth";
 import { resetEnvCache } from "@/lib/env";
 import { closeDb } from "@/lib/db";
 import { MemoryRateLimitStore, setRateLimitStore } from "@/lib/rateLimit";
-import { signBody, SIGNATURE_HEADER, TIMESTAMP_HEADER } from "@/lib/n8n";
+import { LlmRateLimited, setLlmForTests, type LlmRequest } from "@/lib/agents/llm";
 import { SESSION_COOKIE } from "@/lib/auth";
 
 let mongoUri = process.env.MONGODB_TEST_URI ?? "";
@@ -38,7 +38,8 @@ const routes = {
   job: () => import("@/app/api/jobs/[id]/route"),
   exportX: () => import("@/app/api/jobs/export/route"),
   approve: () => import("@/app/api/applications/approve/route"),
-  webhook: () => import("@/app/api/webhooks/n8n/route"),
+  step: () => import("@/app/api/searches/[id]/step/route"),
+  cron: () => import("@/app/api/cron/advance/route"),
 };
 
 function req(path: string, init: RequestInit & { json?: unknown; origin?: string | null } = {}) {
@@ -62,10 +63,53 @@ async function signIn(email: string, uid = `uid-${email}`) {
   return cookieJar.get(SESSION_COOKIE)!;
 }
 
-function signedCallback(payload: unknown, ts = Math.floor(Date.now() / 1000)) {
-  const raw = JSON.stringify(payload);
-  const headers = { [TIMESTAMP_HEADER]: String(ts), [SIGNATURE_HEADER]: signBody(process.env.N8N_CALLBACK_SECRET!, String(ts), raw) };
-  return req("/api/webhooks/n8n", { method: "POST", body: raw, headers, origin: null });
+const recent = new Date(Date.now() - 2 * 86400000).toISOString();
+
+/** Public ATS boards answer with one APM role per company; every other source is down. */
+function fakeJobBoards() {
+  return vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+    const url = String(input instanceof Request ? input.url : input);
+    const m = url.match(/boards-api\.greenhouse\.io\/v1\/boards\/([^/]+)\/jobs/);
+    if (!m) return new Response("nope", { status: 404 });
+    const token = m[1]!;
+    return Response.json({
+      jobs: [{ id: 1, title: "Associate Product Manager", location: { name: "Gurugram, India" }, absolute_url: `https://boards.greenhouse.io/${token}/jobs/1`, updated_at: recent, content: "Own the roadmap, SQL, stakeholder management" }],
+    });
+  });
+}
+
+/** Scripted multi-agent "brain": deterministic answers per agent, with one rate limit and one checker miss. */
+function fakeAgents() {
+  const prompts: string[] = [];
+  let rateLimitedOnce = false;
+  let checks = 0;
+  const truthful = { text: "Launched a seller onboarding portal for 12,000 sellers and cut onboarding time by 35%", sourceLines: [2] };
+  const invented = { text: "Grew GMV by 300% at Google", sourceLines: [4] };
+  setLlmForTests({
+    name: "fake",
+    async generateJson(r: LlmRequest) {
+      prompts.push(r.system + r.user);
+      if (r.system.includes("Resume Analyst")) return { skills: ["SQL", "Tableau"], domains: ["e-commerce"], seniorityEstimate: "associate", strengths: [] };
+      if (r.system.includes("Search Strategist")) return { keywords: ["Associate Product Manager"], locations: ["Delhi"], adzunaCountry: "in" };
+      if (r.system.includes("Match Analyst")) {
+        if (!rateLimitedOnce) {
+          rateLimitedOnce = true;
+          throw new LlmRateLimited(1000);
+        }
+        const n = (r.user.match(/^\d+ \|/gm) ?? []).length;
+        return { matches: Array.from({ length: n }, (_, i) => ({ i, score: 95 - i, reasons: ["Seller platform launch matches the role"], gaps: [] })) };
+      }
+      if (r.system.includes("Resume Tailor")) return { summary: "Program manager with seller platform launches.", bullets: [truthful, invented], coverNote: "" };
+      if (r.system.includes("Fact Checker")) {
+        checks++;
+        // The first audit "misses" the invented bullet so the server's own check must catch it.
+        const bullets = checks === 1 ? [truthful, invented] : [truthful];
+        return { passed: checks !== 1, issues: checks === 1 ? [] : ["Bullet 2 invents a metric"], corrected: { summary: "Program manager with seller platform launches.", bullets, coverNote: "" } };
+      }
+      throw new Error("unexpected agent");
+    },
+  });
+  return prompts;
 }
 
 describe.skipIf(!mongoUri)("API end-to-end", () => {
@@ -168,65 +212,100 @@ describe.skipIf(!mongoUri)("API end-to-end", () => {
     expect(ok.status).toBe(200);
   });
 
-  it("starts a search by calling n8n with a signed payload and no email", async () => {
-    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 200 }));
+  it("starts a search and refuses a second concurrent one", async () => {
     const { POST } = await routes.searches();
     const r = await POST(req("/api/searches", { method: "POST" }));
     expect(r.status).toBe(202);
     searchId = (await r.json()).searchId;
-    const [url, init] = fetchSpy.mock.calls[0]!;
-    expect(String(url)).toBe(process.env.N8N_WEBHOOK_URL);
-    const sent = String((init as RequestInit).body);
-    expect(sent).not.toContain("varun@example.com");
-    expect(JSON.parse(sent).resume.lines.length).toBeGreaterThan(3);
-    expect((init as RequestInit).headers).toMatchObject({ Authorization: `Bearer ${process.env.N8N_WEBHOOK_TOKEN}` });
-    // a second concurrent search is refused
     expect((await POST(req("/api/searches", { method: "POST" }))).status).toBe(409);
-    fetchSpy.mockRestore();
   });
 
-  it("rejects unsigned, stale, and replayed callbacks", async () => {
-    const { POST } = await routes.webhook();
-    const payload = { searchId, status: "running", jobs: [] };
-    const unsigned = req("/api/webhooks/n8n", { method: "POST", json: payload, origin: null });
-    expect((await POST(unsigned)).status).toBe(401);
-    expect((await POST(signedCallback(payload, Math.floor(Date.now() / 1000) - 3600))).status).toBe(401);
-    const good = signedCallback(payload);
-    const again = good.clone();
-    expect((await POST(good)).status).toBe(200);
-    expect((await POST(again)).status).toBe(409);
-  });
-
-  it("stores matched jobs and independently fact-checks tailored bullets", async () => {
-    const { POST } = await routes.webhook();
-    const mk = (i: number, extra = {}) => ({
-      source: "greenhouse", sourceId: String(i), title: `Associate Product Manager ${i}`, company: `Co${i}`, location: "Gurugram",
-      remote: "hybrid", url: `https://boards.greenhouse.io/co/jobs/${i}`, description: "Own roadmap", score: 90 - i, matchReasons: ["Title matches"], ...extra,
-    });
-    const jobs = [
-      mk(1, { tailored: { summary: "PM with seller platform experience", bullets: [{ text: "Spearheaded seller onboarding portal launch for 12,000 sellers, reducing onboarding time by 35%", sourceLines: [2] }], coverNote: "" } }),
-      mk(2, { tailored: { summary: "", bullets: [{ text: "Grew GMV by 300% at Google", sourceLines: [4] }], coverNote: "" } }),
-      mk(3), mk(4), mk(5),
-    ];
-    const r = await POST(signedCallback({ searchId, status: "completed", stats: { fetched: 400 }, jobs }));
-    expect(r.status).toBe(200);
-    expect(await r.json()).toMatchObject({ stored: 5, flagged: 1 });
-    // finalised searches can't be overwritten
-    expect((await POST(signedCallback({ searchId, status: "completed", jobs }))).status).toBe(409);
+  it("runs the agent pipeline in steps, waits out a rate limit, and fact-checks tailoring", async () => {
+    const fetchSpy = fakeJobBoards();
+    const prompts = fakeAgents();
+    const { POST } = await routes.step();
+    const step = async () => (await (await POST(req(`/api/searches/${searchId}/step`, { method: "POST" }), { params: Promise.resolve({ id: searchId }) })).json()).search;
+    const { getDb } = await import("@/lib/db");
+    const db = await getDb();
+    const { ObjectId } = await import("mongodb");
+    try {
+      let s = await step();
+      // Match Analyst hit the free-tier limit: the search waits instead of failing.
+      expect(s).toMatchObject({ status: "running", stage: "rank" });
+      expect(s.nextRunAt).toBeTruthy();
+      expect((await step()).advanced).toBe(false);
+      await db.collection("searches").updateOne({ _id: new ObjectId(searchId) }, { $set: { nextRunAt: new Date(0) } });
+      for (let i = 0; i < 20 && s.status === "running"; i++) s = await step();
+      expect(s.status).toBe("completed");
+      expect(s.stats.stored).toBeGreaterThanOrEqual(5);
+      expect(s.stats.tailored).toBe(6);
+      expect(s.stats.flagged).toBe(1);
+      expect(s.stats.rateLimitWaits).toBe(1);
+      // nothing personal leaves the app: no email in agent prompts or outbound requests
+      expect(prompts.join("\n")).not.toContain("varun@example.com");
+      for (const [, init] of fetchSpy.mock.calls) expect(String((init as RequestInit | undefined)?.body ?? "")).not.toContain("varun@example.com");
+      expect(fetchSpy.mock.calls.every(([u]) => String(u).startsWith("https://"))).toBe(true);
+      expect(await db.collection("search_candidates").countDocuments({ searchId: new ObjectId(searchId) })).toBe(0);
+    } finally {
+      fetchSpy.mockRestore();
+      setLlmForTests(null);
+    }
 
     const { GET } = await routes.jobs();
     const list = (await (await GET(req("/api/jobs?status=new"))).json()).jobs;
-    expect(list).toHaveLength(5);
+    expect(list.length).toBeGreaterThanOrEqual(5);
     expect(list[0].score).toBeGreaterThanOrEqual(list[1].score);
     jobIds = list.map((j: { id: string }) => j.id);
-    const flagged = list.find((j: { title: string }) => j.title.endsWith(" 2"));
-    expect(flagged.tailoredFlags).toBeGreaterThan(0);
+    expect(list.filter((j: { tailoredFlags: number }) => j.tailoredFlags > 0)).toHaveLength(1);
 
     const { GET: detail } = await routes.job();
-    const d = (await (await detail(req(`/api/jobs/${list[0].id}`), { params: Promise.resolve({ id: list[0].id }) })).json()).job;
+    const clean = list.find((j: { hasTailored: boolean; tailoredFlags: number }) => j.hasTailored && j.tailoredFlags === 0);
+    const d = (await (await detail(req(`/api/jobs/${clean.id}`), { params: Promise.resolve({ id: clean.id }) })).json()).job;
+    expect(d.tailored.bullets).toHaveLength(1);
     expect(d.tailored.bullets[0].original).toBe(SAMPLE_RESUME_LINES[2]);
     expect(d.tailored.bullets[0].diff.some((p: { added?: boolean }) => p.added)).toBe(true);
     expect(d.tailored.serverFactCheck).toEqual([]);
+  });
+
+  it("runs without an AI key using heuristics only, and step is scoped to the owner", async () => {
+    const fetchSpy = fakeJobBoards();
+    setLlmForTests(null);
+    const saved = process.env.GEMINI_API_KEY;
+    delete process.env.GEMINI_API_KEY;
+    try {
+      const { getDb } = await import("@/lib/db");
+      const { ObjectId } = await import("mongodb");
+      const { createSearch } = await import("@/lib/repo");
+      const { advanceSearch } = await import("@/lib/pipeline");
+      const db = await getDb();
+      const owner = ((await db.collection("resumes").findOne({}))!.userId as InstanceType<typeof ObjectId>).toHexString();
+      const id = await createSearch(owner);
+      await expect(advanceSearch(id, { userId: new ObjectId().toHexString() })).rejects.toMatchObject({ status: 404 });
+      const r = await advanceSearch(id, { userId: owner, budgetMs: 30_000 });
+      expect(r.status).toBe("completed");
+      expect(r.stats.ai).toBe(0);
+      expect(r.stats.tailored ?? 0).toBe(0);
+      expect(r.stats.stored).toBeGreaterThan(0);
+    } finally {
+      fetchSpy.mockRestore();
+      if (saved !== undefined) process.env.GEMINI_API_KEY = saved;
+    }
+  });
+
+  it("protects the cron route with CRON_SECRET", async () => {
+    const { GET } = await routes.cron();
+    process.env.CRON_SECRET = "cron-secret-0123456789abcdef";
+    resetEnvCache();
+    try {
+      expect((await GET(new Request(APP + "/api/cron/advance"))).status).toBe(401);
+      expect((await GET(new Request(APP + "/api/cron/advance", { headers: { authorization: "Bearer wrong-secret-0123456789" } }))).status).toBe(401);
+      const ok = await GET(new Request(APP + "/api/cron/advance", { headers: { authorization: `Bearer ${process.env.CRON_SECRET}` } }));
+      expect(ok.status).toBe(200);
+      expect(await ok.json()).toMatchObject({ advanced: 0 });
+    } finally {
+      delete process.env.CRON_SECRET;
+      resetEnvCache();
+    }
   });
 
   it("enforces the per-user daily approval cap", async () => {

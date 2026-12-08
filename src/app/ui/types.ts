@@ -10,7 +10,8 @@ export interface Preferences {
   excludeKeywords: string[];
 }
 export interface ResumeMeta { fileName: string; size: number; lineCount: number; uploadedAt: string; lines: string[] }
-export interface Search { id: string; status: "queued" | "running" | "completed" | "failed"; createdAt: string; stats: Record<string, number>; error?: string }
+export type SearchStage = "profile" | "plan" | "fetch" | "rank" | "tailor" | "finalize" | "done";
+export interface Search { id: string; status: "queued" | "running" | "completed" | "failed"; stage?: SearchStage; createdAt: string; stats: Record<string, number>; error?: string; nextRunAt?: string }
 export interface Me { profile: { name: string; email: string }; resume: ResumeMeta | null; preferences: Preferences | null; searches: Search[] }
 export interface JobItem {
   id: string; title: string; company: string; location: string; remote: string; url: string; applyUrl: string; source: string;

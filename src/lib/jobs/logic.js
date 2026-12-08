@@ -1,10 +1,6 @@
-// JobPilot shared job logic.
-// This file is plain JavaScript with no imports/exports so the exact same source can be:
-//   - embedded into n8n Code nodes by scripts/build-n8n.mjs, and
-//   - unit-tested in the app's test suite (tests/jobLogic.test.ts).
-// Keep every function pure and side-effect free.
+// Job source normalisers, dedupe and transparent ranking. Pure functions, no I/O.
 
-function stripHtml(html) {
+export function stripHtml(html) {
   if (!html) return "";
   return String(html)
     .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&")
@@ -16,7 +12,7 @@ function stripHtml(html) {
     .trim();
 }
 
-function detectRemote(text) {
+export function detectRemote(text) {
   const t = String(text || "").toLowerCase();
   if (/\bhybrid\b/.test(t)) return "hybrid";
   if (/\bremote\b|work from home|wfh|anywhere/.test(t)) return "remote";
@@ -24,7 +20,7 @@ function detectRemote(text) {
   return "unknown";
 }
 
-function httpsOnly(url) {
+export function httpsOnly(url) {
   if (!url) return undefined;
   const u = String(url).trim();
   if (u.startsWith("https://")) return u;
@@ -32,7 +28,7 @@ function httpsOnly(url) {
   return undefined;
 }
 
-function job(fields) {
+export function job(fields) {
   const description = stripHtml(fields.description || "").slice(0, 20000);
   const remote = fields.remote && fields.remote !== "unknown" ? fields.remote : detectRemote([fields.location, fields.title, description.slice(0, 600)].join(" "));
   return {
@@ -53,7 +49,7 @@ function job(fields) {
 // ---------- Source normalisers (official / public endpoints only) ----------
 
 // GET https://boards-api.greenhouse.io/v1/boards/{token}/jobs?content=true
-function normalizeGreenhouse(body, company) {
+export function normalizeGreenhouse(body, company) {
   return (body && body.jobs ? body.jobs : []).map((j) =>
     job({
       source: "greenhouse",
@@ -69,7 +65,7 @@ function normalizeGreenhouse(body, company) {
 }
 
 // GET https://api.lever.co/v0/postings/{site}?mode=json
-function normalizeLever(body, company) {
+export function normalizeLever(body, company) {
   return (Array.isArray(body) ? body : []).map((j) =>
     job({
       source: "lever",
@@ -87,7 +83,7 @@ function normalizeLever(body, company) {
 }
 
 // GET https://api.ashbyhq.com/posting-api/job-board/{board}?includeCompensation=true
-function normalizeAshby(body, company) {
+export function normalizeAshby(body, company) {
   return (body && body.jobs ? body.jobs : []).map((j) =>
     job({
       source: "ashby",
@@ -106,7 +102,7 @@ function normalizeAshby(body, company) {
 }
 
 // GET https://remotive.com/api/remote-jobs?search=... (attribution + link back required by Remotive)
-function normalizeRemotive(body) {
+export function normalizeRemotive(body) {
   return (body && body.jobs ? body.jobs : []).map((j) =>
     job({
       source: "remotive",
@@ -124,7 +120,7 @@ function normalizeRemotive(body) {
 }
 
 // GET https://remoteok.com/api (first element is a legal notice; attribution required)
-function normalizeRemoteOK(body) {
+export function normalizeRemoteOK(body) {
   return (Array.isArray(body) ? body : [])
     .filter((j) => j && j.id && j.position)
     .map((j) =>
@@ -145,7 +141,7 @@ function normalizeRemoteOK(body) {
 }
 
 // GET https://api.adzuna.com/v1/api/jobs/{country}/search/{page}?app_id&app_key&what&where
-function normalizeAdzuna(body) {
+export function normalizeAdzuna(body) {
   return (body && body.results ? body.results : []).map((j) =>
     job({
       source: "adzuna",
@@ -162,7 +158,7 @@ function normalizeAdzuna(body) {
 }
 
 // POST https://jooble.org/api/{key} {keywords, location}
-function normalizeJooble(body) {
+export function normalizeJooble(body) {
   return (body && body.jobs ? body.jobs : []).map((j) =>
     job({
       source: "jooble",
@@ -181,16 +177,16 @@ function normalizeJooble(body) {
 
 // ---------- Matching ----------
 
-function normText(s) {
+export function normText(s) {
   return String(s || "").toLowerCase().replace(/[^a-z0-9+#]+/g, " ").replace(/\s+/g, " ").trim();
 }
 
-function fingerprint(j) {
+export function fingerprint(j) {
   const title = normText(j.title).replace(/\b(sr|senior|jr|junior|i{1,3}|iv|1|2|3)\b/g, "").replace(/\s+/g, " ").trim();
   return normText(j.company) + "|" + title + "|" + normText(String(j.location || "").split(/[,;/]/)[0]);
 }
 
-function dedupe(jobs) {
+export function dedupe(jobs) {
   const seen = new Map();
   const rank = { greenhouse: 5, lever: 5, ashby: 5, adzuna: 3, jooble: 2, remotive: 4, remoteok: 4 };
   for (const j of jobs) {
@@ -205,7 +201,7 @@ function dedupe(jobs) {
   return Array.from(seen.values());
 }
 
-const FUNCTION_SYNONYMS = {
+export const FUNCTION_SYNONYMS = {
   "product management": ["product manager", "apm", "associate product manager", "product owner", "product lead", "pm "],
   "product": ["product manager", "apm", "associate product manager", "product owner", "product analyst"],
   "operations": ["operations", "ops ", "program manager", "business operations", "strategy & operations"],
@@ -217,7 +213,7 @@ const FUNCTION_SYNONYMS = {
   "customer success": ["customer success", "account manager", "customer experience", "support"],
 };
 
-function functionTerms(fn) {
+export function functionTerms(fn) {
   const key = normText(fn);
   const terms = new Set([key]);
   for (const k of Object.keys(FUNCTION_SYNONYMS)) {
@@ -234,7 +230,7 @@ const SENIORITY_WORDS = {
   lead: { good: ["lead", "principal", "staff", "head", "director"], bad: ["intern", "junior", "associate"] },
 };
 
-function locationMatches(jobLoc, remote, prefs) {
+export function locationMatches(jobLoc, remote, prefs) {
   const jl = normText(jobLoc);
   if (prefs.remote === "remote") return remote === "remote";
   const locs = (prefs.locations || []).map(normText);
@@ -248,7 +244,7 @@ function locationMatches(jobLoc, remote, prefs) {
  * Transparent 0-100 heuristic used to pre-rank before the LLM Matcher agent.
  * Weights: function/title 35, seniority 15, location/remote 20, resume keyword overlap 20, recency 10.
  */
-function heuristicScore(j, prefs, resumeKeywords) {
+export function heuristicScore(j, prefs, resumeKeywords) {
   const title = " " + normText(j.title) + " ";
   const desc = normText(j.description);
   let score = 0;
@@ -288,7 +284,7 @@ function heuristicScore(j, prefs, resumeKeywords) {
   return { score: Math.max(0, Math.min(100, score)), reasons: reasons };
 }
 
-function rankJobs(jobs, prefs, resumeKeywords, limit) {
+export function rankJobs(jobs, prefs, resumeKeywords, limit) {
   return dedupe(jobs)
     .map((j) => { const r = heuristicScore(j, prefs, resumeKeywords); return Object.assign({}, j, { heuristic: r.score, heuristicReasons: r.reasons }); })
     .filter((j) => j.heuristic >= 30)
@@ -297,14 +293,14 @@ function rankJobs(jobs, prefs, resumeKeywords, limit) {
 }
 
 /** Fallback query plan if the Query Planner agent is unavailable. */
-function defaultQueries(prefs) {
+export function defaultQueries(prefs) {
   const base = [prefs.function].concat(functionTerms(prefs.function).slice(1, 3));
   const uniq = Array.from(new Set(base.map((s) => String(s).trim()).filter(Boolean))).slice(0, 3);
   return { keywords: uniq, locations: (prefs.locations || []).slice(0, 3) };
 }
 
 /** Selects companies from the registry for ATS polling: user targets first, then industry matches. */
-function selectCompanies(registry, prefs, max) {
+export function selectCompanies(registry, prefs, max) {
   const targets = (prefs.targetCompanies || []).map(normText);
   const inds = (prefs.industries || []).map(normText);
   const scored = registry.map((c) => {

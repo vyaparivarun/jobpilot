@@ -22,7 +22,7 @@ const useStyles = makeStyles({
 
 const steps = [
   { icon: DocumentArrowUpRegular, title: "1. Upload your resume", body: "PDF only, encrypted at rest. Tell us the role, function, location, remote preference, and any industries or companies you want." },
-  { icon: SearchSparkleRegular, title: "2. Agents find and rank jobs", body: "A multi-agent n8n workflow searches company career pages (Greenhouse, Lever, Ashby) and job APIs, then scores each role against your profile." },
+  { icon: SearchSparkleRegular, title: "2. Agents find and rank jobs", body: "AI agents built into the app search company career pages (Greenhouse, Lever, Ashby) and job APIs, then scores each role against your profile." },
   { icon: CheckmarkCircleRegular, title: "3. You approve, then apply", body: "Review each match with a tailored resume and a line-by-line diff. Approve a batch, then apply through each employer's own page." },
 ];
 

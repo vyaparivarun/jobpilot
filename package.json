@@ -2,7 +2,7 @@
   "name": "jobpilot",
   "version": "0.1.0",
   "private": true,
-  "description": "AI job search copilot: resume upload, n8n multi-agent job matching, truthful resume tailoring, approval-gated applications",
+  "description": "AI job search copilot: resume upload, in-app multi-agent job matching on free tiers, truthful resume tailoring, approval-gated applications",
   "engines": {
     "node": ">=20.18"
   },
@@ -12,8 +12,7 @@
     "start": "next start",
     "lint": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest",
-    "validate:n8n": "node scripts/validate-n8n.mjs"
+    "test:watch": "vitest"
   },
   "dependencies": {
     "@firebase/app": "^0.16.2",

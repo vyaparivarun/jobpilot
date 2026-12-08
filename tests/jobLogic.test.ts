@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import registry from "../n8n/lib/companies.json";
-import { loadJobLogic } from "./loadJobLogic";
+import registry from "@/lib/jobs/companies.json";
+import * as logic from "@/lib/jobs/logic.js";
 
-const L = loadJobLogic();
+const L = logic as unknown as Record<string, (...a: any[]) => any>;
 const prefs = { function: "Product Management", seniority: "associate", locations: ["Delhi"], remote: "any", targetCompanies: ["Zepto"], industries: ["fintech"], excludeKeywords: ["night shift"] };
 const recent = new Date(Date.now() - 2 * 86400000).toISOString();
 

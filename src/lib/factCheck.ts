@@ -1,6 +1,6 @@
 /**
  * Deterministic anti-hallucination guard for tailored resumes.
- * The LLM agents in n8n are instructed to only rephrase; this re-verifies independently on the server:
+ * The LLM agents are instructed to only rephrase; this re-verifies independently on the server:
  *  1. Every tailored bullet must cite at least one real source line.
  *  2. Every number/percent/currency figure must appear in the cited source lines.
  *  3. Every capitalised term / tool / proper noun must appear somewhere in the original resume.

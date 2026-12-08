@@ -25,7 +25,8 @@ const schema = z.object({
   APP_URL: z.url(),
   // Optional so the rest of the app (and DB health) works before sign-in is configured.
   FIREBASE_PROJECT_ID: z.string().regex(/^[a-z0-9-]{4,40}$/, "Firebase project id").optional().or(z.literal("")),
-  DAILY_APPROVAL_CAP: z.coerce.number().int().min(1).max(100).default(25),
+  // 0 = unlimited (default). Set a positive number to cap approvals per user per 24h.
+  DAILY_APPROVAL_CAP: z.coerce.number().int().min(0).max(10_000).default(0),
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
 });
 

@@ -30,7 +30,7 @@ See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), [`docs/SOURCES.md`](docs/SOU
 
 - **Sources that allow it.** Company career APIs (Greenhouse, Lever, Ashby) and job APIs (Adzuna, Jooble, Remotive, RemoteOK). LinkedIn and Naukri prohibit scraping and automated applying in their terms, so the app links out to them instead of scraping.
 - **No invented experience.** Tailoring cites the resume line behind every bullet. An LLM Fact Checker agent audits it, then the app independently re-checks numbers, proper nouns, and overlap (`src/lib/factCheck.ts`) and flags anything unsupported in the UI.
-- **Human approval for every application.** Approvals are batched and capped per day (`DAILY_APPROVAL_CAP`, default 25). Nothing is auto-submitted.
+- **Human approval for every application.** Approvals are batched; there is no daily limit unless `DAILY_APPROVAL_CAP` is set. Nothing is auto-submitted.
 - **No guarantees.** The product improves reach and quality of applications; it does not promise interviews.
 
 ## Local development

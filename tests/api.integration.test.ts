@@ -319,6 +319,20 @@ describe.skipIf(!mongoUri)("API end-to-end", () => {
     expect(bypass.status).toBe(400);
   });
 
+  it("has no approval limit when DAILY_APPROVAL_CAP is 0", async () => {
+    process.env.DAILY_APPROVAL_CAP = "0";
+    resetEnvCache();
+    try {
+      const { POST } = await routes.approve();
+      const r = await POST(req("/api/applications/approve", { method: "POST", json: { jobIds: jobIds.slice(2) } }));
+      expect(r.status).toBe(200);
+      expect(await r.json()).toMatchObject({ remainingToday: null });
+    } finally {
+      process.env.DAILY_APPROVAL_CAP = "3";
+      resetEnvCache();
+    }
+  });
+
   it("exports jobs to Excel", async () => {
     const { GET } = await routes.exportX();
     const r = await GET();

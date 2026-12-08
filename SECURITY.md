@@ -13,6 +13,6 @@
 | Headers | CSP, HSTS, `X-Frame-Options: DENY`, `nosniff`, strict referrer policy, permissions policy, COOP. `X-Powered-By` removed. |
 | Secrets | All secrets in environment variables, validated at startup (`src/lib/env.ts`). Nothing secret is committed. API keys for job sources are never stored in the database. |
 | Privacy | Users can download their resume and delete their account, which removes every stored document. |
-| Abuse prevention | Human approval for every application batch, daily approval cap, single concurrent search per user. |
+| Abuse prevention | Human approval for every application batch, optional daily approval cap, single concurrent search per user. |
 
 Known limits: CSP allows inline scripts (required by Next.js without nonces); moving to nonce-based CSP is a follow-up. Report issues privately to the repository owner.

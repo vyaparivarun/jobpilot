@@ -28,7 +28,7 @@ const steps = [
 
 const promises = [
   { icon: TextEditStyleRegular, title: "No invented experience", body: "Tailoring only rephrases and reorders what's already in your resume. Every bullet cites its source line and is fact-checked twice." },
-  { icon: PeopleTeamRegular, title: "You stay in control", body: "Nothing is submitted without your approval, and approvals are capped per day so applications stay high quality." },
+  { icon: PeopleTeamRegular, title: "You stay in control", body: "Nothing is submitted without your approval." },
   { icon: ShieldCheckmarkRegular, title: "Respectful sourcing", body: "We use official job APIs and public career feeds. For LinkedIn and Naukri we deep-link you to the listing instead of scraping." },
 ];
 

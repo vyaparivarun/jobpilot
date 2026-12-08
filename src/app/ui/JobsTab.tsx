@@ -71,8 +71,8 @@ export function JobsTab({ notify }: { notify: (m: string, i?: "success" | "error
   async function approve() {
     setBusy(true);
     try {
-      const r = await api<{ approved: number; remainingToday: number }>("/api/applications/approve", { method: "POST", json: { jobIds: [...selected] } });
-      notify(`${r.approved} application${r.approved === 1 ? "" : "s"} approved. ${r.remainingToday} approvals left today.`, "success");
+      const r = await api<{ approved: number; remainingToday: number | null }>("/api/applications/approve", { method: "POST", json: { jobIds: [...selected] } });
+      notify(`${r.approved} application${r.approved === 1 ? "" : "s"} approved.${r.remainingToday != null ? ` ${r.remainingToday} approvals left today.` : ""}`, "success");
       setConfirm(false);
       await load();
     } catch (e) {
@@ -171,7 +171,7 @@ export function JobsTab({ notify }: { notify: (m: string, i?: "success" | "error
                 Approved jobs move to the Approved tab with the tailored resume and a direct link to the employer&apos;s application page. You submit each
                 one yourself, so every application goes out under your name with your review.
               </Body1>
-              <Caption1>Approvals are capped per day to keep applications high quality.</Caption1>
+              <Caption1>Approved jobs move to your apply queue.</Caption1>
             </DialogContent>
             <DialogActions>
               <Button onClick={() => setConfirm(false)}>Cancel</Button>

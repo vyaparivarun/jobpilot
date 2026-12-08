@@ -20,7 +20,7 @@ export const PATCH = handler(async (req: Request, ctx: Ctx) => {
   await rateLimit("api", s.userId);
   const { id } = await ctx.params;
   const { status } = jobStatusSchema.parse(await readJson(req));
-  // "approved" must go through the batch approval endpoint (enforces the daily cap).
+  // "approved" must go through the batch approval endpoint (enforces the optional daily cap).
   if (status === "approved") return json({ error: "Use batch approval" }, { status: 400 });
   await setJobStatus(s.userId, id, status);
   return json({ ok: true });

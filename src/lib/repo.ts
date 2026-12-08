@@ -365,11 +365,11 @@ export async function setJobStatus(userId: string, jobId: string, status: string
 export async function approveJobs(userId: string, jobIds: string[]) {
   const db = await getDb();
   const uid = oid(userId);
-  const cap = env().DAILY_APPROVAL_CAP;
+  const cap = env().DAILY_APPROVAL_CAP; // 0 = unlimited
   const since = new Date(Date.now() - 24 * 3600_000);
   const used = await db.collection("jobs").countDocuments({ userId: uid, status: { $in: ["approved", "applied"] }, approvedAt: { $gte: since } });
   const unique = [...new Set(jobIds)];
-  if (used + unique.length > cap) {
+  if (cap > 0 && used + unique.length > cap) {
     throw new HttpError(429, `You can approve up to ${cap} applications per day. ${Math.max(0, cap - used)} left today.`);
   }
   const r = await db.collection("jobs").updateMany(
@@ -377,5 +377,5 @@ export async function approveJobs(userId: string, jobIds: string[]) {
     { $set: { status: "approved", approvedAt: new Date(), statusAt: new Date() } },
   );
   await audit(db, uid, "jobs.approve", { count: r.modifiedCount, jobIds: unique });
-  return { approved: r.modifiedCount, remainingToday: cap - used - r.modifiedCount };
+  return { approved: r.modifiedCount, remainingToday: cap > 0 ? cap - used - r.modifiedCount : null };
 }

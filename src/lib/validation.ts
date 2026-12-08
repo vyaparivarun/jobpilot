@@ -26,7 +26,7 @@ export const preferencesSchema = z.object({
 export type Preferences = z.infer<typeof preferencesSchema>;
 
 export const approveSchema = z.object({
-  jobIds: z.array(z.string().regex(/^[a-f0-9]{24}$/)).min(1).max(25),
+  jobIds: z.array(z.string().regex(/^[a-f0-9]{24}$/)).min(1).max(200),
 });
 
 export const jobStatusSchema = z.object({

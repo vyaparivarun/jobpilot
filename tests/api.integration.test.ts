@@ -372,7 +372,7 @@ describe.skipIf(!mongoUri)("API end-to-end", () => {
     const owner = (await db.collection("resumes").findOne({}))!.userId as InstanceType<typeof ObjectId>;
     // A leftover from older matching rules: remote, but US only. It must not survive the next run.
     await db.collection("jobs").insertOne({ userId: owner, filterId: new ObjectId(filterA), fingerprint: "stale-us", title: "Product Manager", company: "Old Co", location: "Remote - United States", remote: "remote", description: "", status: "new", score: 99, url: "https://x", createdAt: new Date() });
-    const amazonJobs = Array.from({ length: 12 }, (_, i) => ({ id_icims: String(3000 + i), title: `Product Manager ${i}, Amazon Pay`, normalized_location: "Gurugram, Haryana, IND", job_path: `/en/jobs/${3000 + i}/pm`, posted_date: "December 1, 2026", description: "SQL roadmap" }));
+    const amazonJobs = Array.from({ length: 12 }, (_, i) => ({ id_icims: String(3000 + i), title: `Product Manager, Amazon Pay Team ${i + 10}`, normalized_location: "Gurugram, Haryana, IND", job_path: `/en/jobs/${3000 + i}/pm`, posted_date: "December 1, 2026", description: "SQL roadmap" }));
     amazonJobs.push({ id_icims: "4000", title: "Product Manager, Ads", normalized_location: "Seattle, Washington, USA", job_path: "/en/jobs/4000/pm", posted_date: "December 1, 2026", description: "" });
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
       const url = String(input instanceof Request ? input.url : input);

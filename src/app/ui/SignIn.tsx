@@ -1,20 +1,21 @@
 "use client";
 
 import * as React from "react";
-import { Body1, Button, Caption1, Card, makeStyles, MessageBar, MessageBarBody, Spinner, Title2, tokens } from "@fluentui/react-components";
+import Alert from "@mui/material/Alert";
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import Card from "@mui/material/Card";
+import CardContent from "@mui/material/CardContent";
+import CircularProgress from "@mui/material/CircularProgress";
+import Typography from "@mui/material/Typography";
+import Stack from "@mui/material/Stack";
 import { Shell } from "./Shell";
 import { api } from "./api";
 import { firebaseConfigured, googleIdToken } from "./firebaseClient";
 
-const useStyles = makeStyles({
-  wrap: { display: "flex", justifyContent: "center", paddingTop: tokens.spacingVerticalXXXL },
-  card: { width: "100%", maxWidth: "420px", padding: tokens.spacingHorizontalXXL, display: "flex", flexDirection: "column", gap: tokens.spacingVerticalL, alignItems: "stretch" },
-  g: { width: "18px", height: "18px" },
-});
-
-function GoogleMark({ className }: { className: string }) {
+function GoogleMark() {
   return (
-    <svg className={className} viewBox="0 0 48 48" aria-hidden="true">
+    <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
       <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
       <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
       <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z" />
@@ -24,7 +25,6 @@ function GoogleMark({ className }: { className: string }) {
 }
 
 export function SignIn() {
-  const s = useStyles();
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
@@ -44,18 +44,24 @@ export function SignIn() {
 
   return (
     <Shell>
-      <div className={s.wrap}>
-        <Card className={s.card}>
-          <Title2 as="h1">Sign in to JobPilot</Title2>
-          <Body1>Use your Google account. We only receive your name and verified email.</Body1>
-          {error && <MessageBar intent="error"><MessageBarBody>{error}</MessageBarBody></MessageBar>}
-          {!firebaseConfigured && <MessageBar intent="warning"><MessageBarBody>Sign-in is not configured yet.</MessageBarBody></MessageBar>}
-          <Button size="large" appearance="secondary" icon={busy ? <Spinner size="tiny" /> : <GoogleMark className={s.g} />} disabled={busy || !firebaseConfigured} onClick={go}>
-            {busy ? "Signing in…" : "Continue with Google"}
-          </Button>
-          <Caption1>By continuing you agree that we store your resume encrypted to find jobs for you. You can delete everything from Privacy &amp; account.</Caption1>
+      <Box sx={{ display: "flex", justifyContent: "center", pt: 4 }}>
+        <Card sx={{ width: "100%", maxWidth: 440, borderRadius: 7 }}>
+          <CardContent sx={{ p: 4 }}>
+            <Stack spacing={2.5}>
+              <Typography variant="h4" component="h1">Sign in to JobPilot</Typography>
+              <Typography variant="body2" color="text.secondary">Use your Google account. We only receive your name and verified email.</Typography>
+              {error && <Alert severity="error">{error}</Alert>}
+              {!firebaseConfigured && <Alert severity="warning">Sign-in is not configured yet.</Alert>}
+              <Button variant="outlined" size="large" startIcon={busy ? <CircularProgress size={18} /> : <GoogleMark />} disabled={busy || !firebaseConfigured} onClick={go}>
+                {busy ? "Signing in…" : "Continue with Google"}
+              </Button>
+              <Typography variant="caption" color="text.secondary">
+                By continuing you agree that we store your resume encrypted to find jobs for you. You can delete everything from Privacy &amp; account.
+              </Typography>
+            </Stack>
+          </CardContent>
         </Card>
-      </div>
+      </Box>
     </Shell>
   );
 }

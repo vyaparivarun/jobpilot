@@ -1,94 +1,93 @@
 "use client";
 
 import * as React from "react";
-import { Avatar, Button, makeStyles, Menu, MenuItem, MenuList, MenuPopover, MenuTrigger, Text, tokens, Tooltip } from "@fluentui/react-components";
-import { RocketRegular, WeatherMoonRegular, WeatherSunnyRegular, SignOutRegular, ShieldLockRegular } from "@fluentui/react-icons";
+import AppBar from "@mui/material/AppBar";
+import Toolbar from "@mui/material/Toolbar";
+import Box from "@mui/material/Box";
+import Typography from "@mui/material/Typography";
+import IconButton from "@mui/material/IconButton";
+import Tooltip from "@mui/material/Tooltip";
+import Avatar from "@mui/material/Avatar";
+import Menu from "@mui/material/Menu";
+import MenuItem from "@mui/material/MenuItem";
+import ListItemIcon from "@mui/material/ListItemIcon";
+import Divider from "@mui/material/Divider";
+import Button from "@mui/material/Button";
+import RocketLaunchOutlined from "@mui/icons-material/RocketLaunchOutlined";
+import DarkModeOutlined from "@mui/icons-material/DarkModeOutlined";
+import LightModeOutlined from "@mui/icons-material/LightModeOutlined";
+import LogoutOutlined from "@mui/icons-material/LogoutOutlined";
+import ShieldOutlined from "@mui/icons-material/ShieldOutlined";
+import { useTheme } from "@mui/material/styles";
 import { useThemeMode } from "../providers";
-
-const useStyles = makeStyles({
-  header: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: tokens.spacingHorizontalM,
-    padding: `${tokens.spacingVerticalS} ${tokens.spacingHorizontalXL}`,
-    borderBottom: `1px solid ${tokens.colorNeutralStroke2}`,
-    backgroundColor: tokens.colorNeutralBackground1,
-    position: "sticky",
-    top: 0,
-    zIndex: 10,
-    height: "56px",
-    boxSizing: "border-box",
-  },
-  brand: { display: "flex", alignItems: "center", gap: tokens.spacingHorizontalS, textDecoration: "none", color: tokens.colorNeutralForeground1 },
-  logo: { color: tokens.colorBrandForeground1, fontSize: "24px" },
-  right: { display: "flex", alignItems: "center", gap: tokens.spacingHorizontalS },
-  main: { maxWidth: "1200px", margin: "0 auto", padding: `${tokens.spacingVerticalXXL} ${tokens.spacingHorizontalXL}` },
-  page: { backgroundColor: tokens.colorNeutralBackground2, minHeight: "100vh" },
-});
 
 export function ThemeToggle() {
   const { mode, toggle } = useThemeMode();
   const label = mode === "dark" ? "Switch to light theme" : "Switch to dark theme";
   return (
-    <Tooltip content={label} relationship="label">
-      <Button appearance="subtle" icon={mode === "dark" ? <WeatherSunnyRegular /> : <WeatherMoonRegular />} onClick={toggle} aria-label={label} />
+    <Tooltip title={label}>
+      <IconButton onClick={toggle} aria-label={label}>{mode === "dark" ? <LightModeOutlined /> : <DarkModeOutlined />}</IconButton>
     </Tooltip>
   );
 }
 
-export function Header({ actions }: { actions?: React.ReactNode }) {
-  const s = useStyles();
+/** M3 small top app bar. */
+export function Header({ actions, leading }: { actions?: React.ReactNode; leading?: React.ReactNode }) {
+  const t = useTheme();
   return (
-    <header className={s.header}>
-      <a href="/" className={s.brand} aria-label="JobPilot home">
-        <RocketRegular className={s.logo} />
-        <Text weight="semibold" size={500}>JobPilot</Text>
-      </a>
-      <nav className={s.right}>
+    <AppBar position="sticky" elevation={0} sx={{ bgcolor: t.m3.surface, color: t.m3.onSurface, borderBottom: `1px solid ${t.m3.outlineVariant}` }}>
+      <Toolbar sx={{ gap: 1, minHeight: 64 }}>
+        {leading}
+        <Box component="a" href="/" aria-label="JobPilot home" sx={{ display: "flex", alignItems: "center", gap: 1, color: "inherit", textDecoration: "none" }}>
+          <RocketLaunchOutlined sx={{ color: t.m3.primary }} />
+          <Typography variant="h5" component="span" sx={{ fontWeight: 500 }}>JobPilot</Typography>
+        </Box>
+        <Box sx={{ flex: 1 }} />
         <ThemeToggle />
         {actions}
-      </nav>
-    </header>
+      </Toolbar>
+    </AppBar>
   );
 }
 
-/** Simple page frame used by the landing and sign-in pages. The dashboard has its own layout. */
+/** Page frame for the landing and sign-in pages. */
 export function Shell({ children, actions }: { children: React.ReactNode; actions?: React.ReactNode }) {
-  const s = useStyles();
   return (
-    <div className={s.page}>
+    <Box sx={{ minHeight: "100vh", bgcolor: "background.default" }}>
       <Header actions={actions} />
-      <main className={s.main}>{children}</main>
-    </div>
+      <Box component="main" sx={{ maxWidth: 1120, mx: "auto", px: { xs: 2, md: 4 }, py: { xs: 3, md: 6 } }}>{children}</Box>
+    </Box>
   );
 }
 
-async function signOut() {
+export async function signOut() {
   await fetch("/api/auth/logout", { method: "POST" });
   window.location.href = "/";
 }
 
-export function SignOutButton() {
-  return <Button appearance="subtle" onClick={signOut}>Sign out</Button>;
+export function SignInButton() {
+  return <Button href="/login" variant="text">Sign in</Button>;
 }
 
 export function UserMenu({ name, email, onSettings }: { name: string; email: string; onSettings: () => void }) {
+  const [anchor, setAnchor] = React.useState<HTMLElement | null>(null);
+  const t = useTheme();
   return (
-    <Menu positioning="below-end">
-      <MenuTrigger disableButtonEnhancement>
-        <Button appearance="subtle" aria-label="Account menu" icon={<Avatar name={name} size={28} color="colorful" />} />
-      </MenuTrigger>
-      <MenuPopover>
-        <div style={{ padding: "8px 12px", display: "flex", flexDirection: "column" }}>
-          <Text weight="semibold">{name}</Text>
-          <Text size={200}>{email}</Text>
-        </div>
-        <MenuList>
-          <MenuItem icon={<ShieldLockRegular />} onClick={onSettings}>Privacy & account</MenuItem>
-          <MenuItem icon={<SignOutRegular />} onClick={signOut}>Sign out</MenuItem>
-        </MenuList>
-      </MenuPopover>
-    </Menu>
+    <>
+      <IconButton aria-label="Account menu" onClick={(e) => setAnchor(e.currentTarget)} sx={{ p: 0.5 }}>
+        <Avatar sx={{ width: 32, height: 32, bgcolor: t.m3.primaryContainer, color: t.m3.onPrimaryContainer, fontSize: 14 }}>
+          {name.split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase() || "?"}
+        </Avatar>
+      </IconButton>
+      <Menu anchorEl={anchor} open={Boolean(anchor)} onClose={() => setAnchor(null)} anchorOrigin={{ vertical: "bottom", horizontal: "right" }} transformOrigin={{ vertical: "top", horizontal: "right" }}>
+        <Box sx={{ px: 2, py: 1 }}>
+          <Typography variant="subtitle2">{name}</Typography>
+          <Typography variant="caption" color="text.secondary">{email}</Typography>
+        </Box>
+        <Divider />
+        <MenuItem onClick={() => { setAnchor(null); onSettings(); }}><ListItemIcon><ShieldOutlined fontSize="small" /></ListItemIcon>Privacy & account</MenuItem>
+        <MenuItem onClick={signOut}><ListItemIcon><LogoutOutlined fontSize="small" /></ListItemIcon>Sign out</MenuItem>
+      </Menu>
+    </>
   );
 }

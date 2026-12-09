@@ -20,8 +20,9 @@ import { decryptString, encryptString } from "./crypto";
 import { audit, attachTailored, createSearch, findJobByFingerprint, getResumeLines, listFilters, searchView, storeJobs, type TailoredInput } from "./repo";
 import { getLlm, LlmRateLimited, type Llm } from "./agents/llm";
 import { factChecker, matchAnalyst, resumeAnalyst, resumeTailor, searchStrategist, type Profile, type SearchPlan, type Tailored } from "./agents/agents";
-import { fetchSource, planRequests, type NormalizedJob, type SourceKeys } from "./jobs/sources";
-import { defaultQueries, rankJobs } from "./jobs/logic.js";
+import { fetchSource, planRequests, type NormalizedJob, type SourceKeys, type TargetBoards } from "./jobs/sources";
+import { discoverTargets, type TargetResult } from "./jobs/discover";
+import { defaultQueries, heuristicScore, rankJobs } from "./jobs/logic.js";
 import { pipelineJobSchema, type Preferences } from "./validation";
 import { HttpError } from "./http";
 
@@ -47,6 +48,7 @@ interface State {
   tailorIdx: number;
   draftEnc?: string;
   llmOff?: boolean;
+  targets?: TargetResult[];
 }
 
 interface Ctx {
@@ -125,19 +127,29 @@ async function runUnit(ctx: Ctx, stage: Stage, state: State, stats: Stats): Prom
     case "plan": {
       const profile = readProfile(state, ctx.lines);
       const plan = (llm && (await tryAgent(() => searchStrategist(llm, ctx.prefs, profile), stats))) || (defaultQueries(ctx.prefs) as SearchPlan);
-      stats.requests = planRequests(ctx.prefs, plan, ctx.keys, LIMITS.maxCompanies).length;
-      return { stage: "fetch", state: { ...state, plan, cursor: 0 }, stats };
+      // The function itself is always a query, whatever the strategist suggests.
+      if (!plan.keywords.some((k) => k.toLowerCase() === ctx.prefs.function.toLowerCase())) plan.keywords = [ctx.prefs.function, ...plan.keywords].slice(0, 4);
+      const targets = ctx.prefs.targetCompanies.length ? await discoverTargets(ctx.prefs.targetCompanies) : [];
+      stats.targets = targets.length;
+      stats.targetsFound = targets.filter((t) => t.boards.length).length;
+      stats.requests = planRequests(ctx.prefs, plan, ctx.keys, LIMITS.maxCompanies, targets as TargetBoards[]).length;
+      await db.collection("searches").updateOne({ _id: ctx.searchId }, { $set: { targets: targets.map((t) => ({ name: t.name, via: t.via, found: t.boards.length > 0 })) } });
+      return { stage: "fetch", state: { ...state, plan, cursor: 0, targets }, stats };
     }
     case "fetch": {
       const plan = state.plan ?? (defaultQueries(ctx.prefs) as SearchPlan);
-      const requests = planRequests(ctx.prefs, plan, ctx.keys, LIMITS.maxCompanies);
+      const requests = planRequests(ctx.prefs, plan, ctx.keys, LIMITS.maxCompanies, (state.targets ?? []) as TargetBoards[]);
       const batch = requests.slice(state.cursor, state.cursor + LIMITS.fetchPerUnit);
       const results = await Promise.all(batch.map((r) => fetchSource(r)));
       const jobs: NormalizedJob[] = [];
-      for (const r of results) {
+      results.forEach((r, i) => {
         if (r === null) stats.failed = (stats.failed ?? 0) + 1;
-        else jobs.push(...r);
-      }
+        else {
+          jobs.push(...r);
+          const src = batch[i]!.source;
+          if (src === "amazon.jobs" || ctx.prefs.targetCompanies.some((t) => t.toLowerCase() === (batch[i]!.company ?? "").toLowerCase())) stats.targetJobsSeen = (stats.targetJobsSeen ?? 0) + r.length;
+        }
+      });
       stats.fetched = (stats.fetched ?? 0) + jobs.length;
       const profile = readProfile(state, ctx.lines);
       // Pre-score now so only plausible matches are kept between steps.
@@ -175,6 +187,7 @@ async function runUnit(ctx: Ctx, stage: Stage, state: State, stats: Stats): Prom
       const { fingerprints: fps, created } = await storeJobs(ctx.userId, ctx.filterId, ctx.searchId, valid, ctx.lines);
       stats.stored = fps.length;
       stats.newJobs = created;
+      stats.removedStale = await dropOutOfFilter(ctx, profile.skills);
       await db.collection("search_candidates").deleteMany({ searchId: ctx.searchId });
       const tailorQueue = llm ? valid.flatMap((j, i) => (j.score >= LIMITS.minTailorScore ? [fps[i]!] : [])).slice(0, LIMITS.maxTailored) : [];
       return { stage: tailorQueue.length ? "tailor" : "finalize", state: { ...state, tailorQueue, tailorIdx: 0 }, stats };
@@ -211,6 +224,21 @@ async function runUnit(ctx: Ctx, stage: Stage, state: State, stats: Stats): Prom
     case "done":
       return { stage: "done", state, stats, status: "completed" };
   }
+}
+
+/**
+ * Earlier runs (or older matching rules) may have left jobs that no longer fit this filter. Re-check every
+ * job the user has not acted on and remove the ones the current rules exclude, so the list always obeys the filter.
+ */
+async function dropOutOfFilter(ctx: Ctx, skills: string[]) {
+  const db = await getDb();
+  const rows = await db
+    .collection("jobs")
+    .find({ userId: ctx.userId, filterId: ctx.filterId, status: { $in: ["new", "dismissed"] } }, { projection: { title: 1, company: 1, location: 1, remote: 1, description: 1 } })
+    .toArray();
+  const drop = rows.filter((r) => heuristicScore({ title: r.title, company: r.company, location: r.location, remote: r.remote, description: r.description }, ctx.prefs, skills).excluded).map((r) => r._id);
+  if (drop.length) await db.collection("jobs").deleteMany({ _id: { $in: drop } });
+  return drop.length;
 }
 
 /** Prefers the Fact Checker's corrected version; keeps only bullets that cite real resume lines. */

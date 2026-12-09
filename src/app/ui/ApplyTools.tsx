@@ -1,19 +1,21 @@
 "use client";
 
 import * as React from "react";
-import { Body1, Button, Caption1, Card, CardHeader, Field, Input, Link, makeStyles, MessageBar, MessageBarBody, Text, tokens } from "@fluentui/react-components";
-import { ArrowDownloadRegular, KeyRegular, PersonRegular, PuzzlePieceRegular, SaveRegular, CopyRegular } from "@fluentui/react-icons";
+import Alert from "@mui/material/Alert";
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import Card from "@mui/material/Card";
+import CardContent from "@mui/material/CardContent";
+import Link from "@mui/material/Link";
+import Stack from "@mui/material/Stack";
+import TextField from "@mui/material/TextField";
+import Typography from "@mui/material/Typography";
+import DownloadOutlined from "@mui/icons-material/DownloadOutlined";
+import KeyOutlined from "@mui/icons-material/KeyOutlined";
+import ContentCopyOutlined from "@mui/icons-material/ContentCopyOutlined";
 import { api } from "./api";
+import type { Notify } from "./types";
 
-const useStyles = makeStyles({
-  card: { padding: tokens.spacingHorizontalXL, display: "flex", flexDirection: "column", gap: tokens.spacingVerticalM },
-  row: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: tokens.spacingHorizontalM, "@media (max-width: 600px)": { gridTemplateColumns: "1fr" } },
-  actions: { display: "flex", gap: tokens.spacingHorizontalS, alignItems: "center", flexWrap: "wrap" },
-  steps: { margin: 0, paddingLeft: tokens.spacingHorizontalXL, display: "flex", flexDirection: "column", gap: tokens.spacingVerticalXS },
-  token: { fontFamily: tokens.fontFamilyMonospace },
-});
-
-type Notify = (m: string, i?: "success" | "error") => void;
 interface Profile {
   phone: string; linkedin: string; github: string; portfolio: string; city: string; country: string; currentCompany: string;
   currentTitle: string; yearsExperience: string; noticePeriod: string; workAuthorization: string; expectedSalary: string;
@@ -34,7 +36,6 @@ const FIELDS: { key: keyof Profile; label: string; placeholder?: string }[] = [
 ];
 
 export function ApplicantProfileCard({ notify }: { notify: Notify }) {
-  const s = useStyles();
   const [p, setP] = React.useState<Profile | null>(null);
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const [busy, setBusy] = React.useState(false);
@@ -60,26 +61,24 @@ export function ApplicantProfileCard({ notify }: { notify: Notify }) {
   }
 
   return (
-    <Card className={s.card}>
-      <CardHeader image={<PersonRegular fontSize={24} />} header={<Text weight="semibold">Application details</Text>} description={<Caption1>Used to fill application forms. Stored encrypted.</Caption1>} />
-      <form onSubmit={save} className={s.card} style={{ padding: 0 }}>
-        <div className={s.row}>
-          {FIELDS.map((f) => (
-            <Field key={f.key} label={f.label} validationMessage={errors[f.key]}>
-              <Input value={p[f.key]} placeholder={f.placeholder} onChange={(_, d) => setP({ ...p, [f.key]: d.value })} />
-            </Field>
-          ))}
-        </div>
-        <div className={s.actions}>
-          <Button type="submit" appearance="primary" icon={<SaveRegular />} disabled={busy}>{busy ? "Saving…" : "Save details"}</Button>
-        </div>
-      </form>
+    <Card>
+      <CardContent sx={{ p: 3 }}>
+        <Typography variant="h6">Application details</Typography>
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>Used by the extension to fill application forms. Stored encrypted.</Typography>
+        <form onSubmit={save}>
+          <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, gap: 2 }}>
+            {FIELDS.map((f) => (
+              <TextField key={f.key} size="small" label={f.label} placeholder={f.placeholder} value={p[f.key]} error={Boolean(errors[f.key])} helperText={errors[f.key]} onChange={(e) => setP({ ...p, [f.key]: e.target.value })} />
+            ))}
+          </Box>
+          <Button type="submit" variant="contained" disabled={busy} sx={{ mt: 2 }}>{busy ? "Saving…" : "Save details"}</Button>
+        </form>
+      </CardContent>
     </Card>
   );
 }
 
 export function ExtensionCard({ notify }: { notify: Notify }) {
-  const s = useStyles();
   const [status, setStatus] = React.useState<{ connected: boolean; lastUsedAt?: string | null } | null>(null);
   const [token, setToken] = React.useState<string | null>(null);
   const load = React.useCallback(() => api<{ connected: boolean; lastUsedAt?: string | null }>("/api/extension/token").then(setStatus).catch(() => undefined), []);
@@ -102,32 +101,40 @@ export function ExtensionCard({ notify }: { notify: Notify }) {
   }
 
   return (
-    <Card className={s.card}>
-      <CardHeader image={<PuzzlePieceRegular fontSize={24} />} header={<Text weight="semibold">Autofill extension (Chrome)</Text>} description={<Caption1>Fills Greenhouse, Lever and Ashby applications. You review and click Submit.</Caption1>} />
-      <ol className={s.steps}>
-        <li><Body1>Download and unzip the extension.</Body1></li>
-        <li><Body1>Open <code>chrome://extensions</code>, turn on Developer mode, click <strong>Load unpacked</strong> and pick the <code>jobpilot-extension</code> folder.</Body1></li>
-        <li><Body1>Create a token below and paste it into the extension&apos;s popup.</Body1></li>
-        <li><Body1>Approve jobs, open one from the extension, click <strong>Fill application</strong>, check it and submit.</Body1></li>
-      </ol>
-      <div className={s.actions}>
-        <Button as="a" href="/jobpilot-extension.zip" download icon={<ArrowDownloadRegular />}>Download extension</Button>
-        <Button appearance="primary" icon={<KeyRegular />} onClick={create}>{status?.connected ? "Create new token" : "Create token"}</Button>
-        {status?.connected && <Button appearance="subtle" onClick={revoke}>Disconnect</Button>}
-      </div>
-      {token && (
-        <MessageBar intent="warning">
-          <MessageBarBody>
+    <Card>
+      <CardContent sx={{ p: 3 }}>
+        <Typography variant="h6">Autofill extension for Chrome</Typography>
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>Fills Greenhouse, Lever and Ashby application forms. You check the form and press Submit yourself.</Typography>
+        <Box component="ol" sx={{ m: 0, pl: 3, display: "grid", gap: 1 }}>
+          <li><Typography variant="body2">Download and unzip the extension.</Typography></li>
+          <li><Typography variant="body2">Open <code>chrome://extensions</code>, turn on Developer mode, click <strong>Load unpacked</strong> and pick the <code>jobpilot-extension</code> folder.</Typography></li>
+          <li><Typography variant="body2">Create a token below and paste it into the extension&apos;s popup.</Typography></li>
+          <li><Typography variant="body2">Approve jobs, open one from the extension, click <strong>Fill application</strong>, check it and submit.</Typography></li>
+        </Box>
+        <Stack direction="row" spacing={1} sx={{ mt: 2, flexWrap: "wrap", rowGap: 1 }}>
+          <Button variant="outlined" href="/jobpilot-extension.zip" download startIcon={<DownloadOutlined />}>Download extension</Button>
+          <Button variant="contained" startIcon={<KeyOutlined />} onClick={create}>{status?.connected ? "Create new token" : "Create token"}</Button>
+          {status?.connected && <Button onClick={revoke}>Disconnect</Button>}
+        </Stack>
+        {token && (
+          <Alert severity="warning" sx={{ mt: 2 }}>
             Copy this now; it won&apos;t be shown again. Anyone with it can read your approved jobs and application details.
-            <div className={s.actions}>
-              <Input readOnly value={token} className={s.token} style={{ flex: 1, minWidth: 0 }} />
-              <Button icon={<CopyRegular />} onClick={() => navigator.clipboard.writeText(token).then(() => notify("Token copied", "success"))}>Copy</Button>
-            </div>
-          </MessageBarBody>
-        </MessageBar>
-      )}
-      {status?.connected && !token && <Caption1>Connected{status.lastUsedAt ? `, last used ${new Date(status.lastUsedAt).toLocaleString()}` : ", not used yet"}.</Caption1>}
-      <Caption1>Free and open: the extension only runs on Greenhouse, Lever and Ashby pages and never submits for you. <Link href="https://github.com/vyaparivarun/jobpilot/tree/main/extension" target="_blank">Source</Link></Caption1>
+            <Stack direction="row" spacing={1} sx={{ mt: 1 }}>
+              <TextField size="small" value={token} slotProps={{ input: { readOnly: true, sx: { fontFamily: "monospace" } } }} />
+              <Button startIcon={<ContentCopyOutlined />} onClick={() => navigator.clipboard.writeText(token).then(() => notify("Token copied", "success"))}>Copy</Button>
+            </Stack>
+          </Alert>
+        )}
+        {status?.connected && !token && (
+          <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 2 }}>
+            Connected{status.lastUsedAt ? `, last used ${new Date(status.lastUsedAt).toLocaleString()}` : ", not used yet"}.
+          </Typography>
+        )}
+        <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 1 }}>
+          The extension only runs on Greenhouse, Lever and Ashby pages and never submits for you.{" "}
+          <Link href="https://github.com/vyaparivarun/jobpilot/tree/main/extension" target="_blank" rel="noopener noreferrer">Source</Link>
+        </Typography>
+      </CardContent>
     </Card>
   );
 }

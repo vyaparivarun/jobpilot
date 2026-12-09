@@ -1,31 +1,42 @@
 "use client";
 
 import * as React from "react";
-import {
-  Badge, Body1, Button, Caption1, Card, CardHeader, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle,
-  DrawerBody, DrawerFooter, DrawerHeader, DrawerHeaderTitle, Dropdown, Field, Input, makeStyles, Menu, MenuItem, MenuList, MenuPopover,
-  MenuTrigger, MessageBar, MessageBarBody, Option, OverlayDrawer, ProgressBar, Radio, RadioGroup, Spinner, Subtitle2, Switch, Text, Textarea, tokens,
-} from "@fluentui/react-components";
-import {
-  AddRegular, DismissRegular, EditRegular, DeleteRegular, MoreHorizontalRegular, PlayRegular, FilterRegular, BroomRegular, BriefcaseRegular,
-} from "@fluentui/react-icons";
+import Alert from "@mui/material/Alert";
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import Card from "@mui/material/Card";
+import CardActions from "@mui/material/CardActions";
+import CardContent from "@mui/material/CardContent";
+import CircularProgress from "@mui/material/CircularProgress";
+import Dialog from "@mui/material/Dialog";
+import DialogActions from "@mui/material/DialogActions";
+import DialogContent from "@mui/material/DialogContent";
+import DialogContentText from "@mui/material/DialogContentText";
+import DialogTitle from "@mui/material/DialogTitle";
+import FormControlLabel from "@mui/material/FormControlLabel";
+import IconButton from "@mui/material/IconButton";
+import LinearProgress from "@mui/material/LinearProgress";
+import ListItemIcon from "@mui/material/ListItemIcon";
+import Menu from "@mui/material/Menu";
+import MenuItem from "@mui/material/MenuItem";
+import Stack from "@mui/material/Stack";
+import Switch from "@mui/material/Switch";
+import TextField from "@mui/material/TextField";
+import ToggleButton from "@mui/material/ToggleButton";
+import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
+import Typography from "@mui/material/Typography";
+import useMediaQuery from "@mui/material/useMediaQuery";
+import { useTheme } from "@mui/material/styles";
+import AddOutlined from "@mui/icons-material/AddOutlined";
+import PlayArrowOutlined from "@mui/icons-material/PlayArrowOutlined";
+import MoreVertOutlined from "@mui/icons-material/MoreVertOutlined";
+import EditOutlined from "@mui/icons-material/EditOutlined";
+import DeleteOutlined from "@mui/icons-material/DeleteOutlined";
+import CleaningServicesOutlined from "@mui/icons-material/CleaningServicesOutlined";
+import FilterAltOutlined from "@mui/icons-material/FilterAltOutlined";
 import { api } from "./api";
-import { filterChips, LABELS, runLabel, STAGE_LABEL, stageProgress, timeAgo } from "./common";
+import { filterSummary, LABELS, runLabel, STAGE_LABEL, stageProgress } from "./common";
 import type { Filter, Me, Notify, Preferences, Search } from "./types";
-
-const useStyles = makeStyles({
-  grid: { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))", gap: tokens.spacingHorizontalL },
-  card: { padding: tokens.spacingHorizontalL, display: "flex", flexDirection: "column", gap: tokens.spacingVerticalS },
-  chips: { display: "flex", flexWrap: "wrap", gap: tokens.spacingHorizontalXS },
-  counts: { display: "flex", gap: tokens.spacingHorizontalL, flexWrap: "wrap" },
-  count: { display: "flex", flexDirection: "column" },
-  num: { fontSize: tokens.fontSizeBase500, fontWeight: tokens.fontWeightSemibold, lineHeight: tokens.lineHeightBase500 },
-  actions: { display: "flex", gap: tokens.spacingHorizontalS, alignItems: "center", flexWrap: "wrap", marginTop: "auto" },
-  row: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: tokens.spacingHorizontalM, "@media (max-width: 600px)": { gridTemplateColumns: "1fr" } },
-  form: { display: "flex", flexDirection: "column", gap: tokens.spacingVerticalL },
-  head: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: tokens.spacingHorizontalM, flexWrap: "wrap", marginBottom: tokens.spacingVerticalL },
-  empty: { padding: tokens.spacingHorizontalXXL, display: "flex", flexDirection: "column", alignItems: "center", gap: tokens.spacingVerticalM, textAlign: "center" },
-});
 
 const list = (s: string) => s.split(",").map((x) => x.trim()).filter(Boolean);
 
@@ -33,55 +44,66 @@ export const BLANK: Preferences & { name: string } = {
   name: "", jobType: "full-time", function: "", seniority: "associate", locations: [], remote: "any", industries: [], targetCompanies: [], brief: "", excludeKeywords: [], dailyAutoSearch: true,
 };
 
-/** One filter as a card: what it searches for, its latest run, its job counts and actions. */
+/** One filter: what it searches for, how its latest run went, how many jobs wait for review, and actions. */
 export function FilterCard(props: {
   filter: Filter; stats: Record<string, number>; run?: Search; busy: boolean;
   onRun: () => void; onEdit: () => void; onView: () => void; onClear: () => void; onDelete: () => void;
 }) {
-  const s = useStyles();
+  const t = useTheme();
   const { filter: f, stats, run } = props;
+  const [anchor, setAnchor] = React.useState<HTMLElement | null>(null);
   const running = run && (run.status === "running" || run.status === "queued");
   const waiting = run?.nextRunAt && new Date(run.nextRunAt).getTime() > Date.now();
+  const toReview = stats.new ?? 0;
+  const missing = (run?.targets ?? []).filter((x) => !x.found);
   return (
-    <Card className={s.card}>
-      <CardHeader
-        image={<FilterRegular fontSize={22} />}
-        header={<Subtitle2>{f.name}</Subtitle2>}
-        description={<Caption1>{running ? "Searching now" : `Last run ${timeAgo(f.lastRunAt)}`}{f.dailyAutoSearch ? " · runs daily" : ""}</Caption1>}
-        action={
-          <Menu>
-            <MenuTrigger disableButtonEnhancement><Button appearance="subtle" icon={<MoreHorizontalRegular />} aria-label={`More actions for ${f.name}`} /></MenuTrigger>
-            <MenuPopover>
-              <MenuList>
-                <MenuItem icon={<EditRegular />} onClick={props.onEdit}>Edit filter</MenuItem>
-                <MenuItem icon={<BroomRegular />} onClick={props.onClear}>Clear unreviewed matches</MenuItem>
-                <MenuItem icon={<DeleteRegular />} onClick={props.onDelete}>Delete filter</MenuItem>
-              </MenuList>
-            </MenuPopover>
+    <Card sx={{ display: "flex", flexDirection: "column" }}>
+      <CardContent sx={{ p: 2.5, pb: 1, flex: 1 }}>
+        <Stack direction="row" spacing={1.5} sx={{ alignItems: "flex-start" }}>
+          <Box sx={{ width: 40, height: 40, borderRadius: 3, bgcolor: t.m3.primaryContainer, color: t.m3.onPrimaryContainer, display: "grid", placeItems: "center", flexShrink: 0 }}>
+            <FilterAltOutlined fontSize="small" />
+          </Box>
+          <Box sx={{ flex: 1, minWidth: 0 }}>
+            <Typography variant="h6" noWrap>{f.name}</Typography>
+            <Typography variant="body2" color="text.secondary">{filterSummary(f)}</Typography>
+          </Box>
+          <IconButton aria-label={`More actions for ${f.name}`} onClick={(e) => setAnchor(e.currentTarget)} size="small"><MoreVertOutlined /></IconButton>
+          <Menu anchorEl={anchor} open={Boolean(anchor)} onClose={() => setAnchor(null)}>
+            <MenuItem onClick={() => { setAnchor(null); props.onEdit(); }}><ListItemIcon><EditOutlined fontSize="small" /></ListItemIcon>Edit filter</MenuItem>
+            <MenuItem onClick={() => { setAnchor(null); props.onClear(); }}><ListItemIcon><CleaningServicesOutlined fontSize="small" /></ListItemIcon>Clear jobs not reviewed</MenuItem>
+            <MenuItem onClick={() => { setAnchor(null); props.onDelete(); }}><ListItemIcon><DeleteOutlined fontSize="small" /></ListItemIcon>Delete filter</MenuItem>
           </Menu>
-        }
-      />
-      <div className={s.chips}>{filterChips(f).map((c) => <Badge key={c} appearance="tint" color="informative" shape="rounded">{c}</Badge>)}</div>
-      {running && run ? (
-        <Field label={STAGE_LABEL[run.stage ?? "profile"]} hint={waiting ? "Waiting for the free AI quota, then continuing." : `${run.stats.fetched ?? 0} jobs scanned`}>
-          <ProgressBar value={stageProgress(run)} />
-        </Field>
-      ) : run?.status === "failed" ? (
-        <MessageBar intent="error"><MessageBarBody>Last run failed: {run.error}</MessageBarBody></MessageBar>
-      ) : run?.status === "completed" ? (
-        <Caption1>Last run {runLabel(run)}: {run.stats.stored ?? 0} matches, {run.stats.newJobs ?? 0} new</Caption1>
-      ) : null}
-      <div className={s.counts}>
-        {[["New", stats.new], ["Shortlisted", stats.shortlisted], ["Approved", stats.approved], ["Applied", stats.applied]].map(([k, v]) => (
-          <div key={k as string} className={s.count}><span className={s.num}>{(v as number) ?? 0}</span><Caption1>{k}</Caption1></div>
-        ))}
-      </div>
-      <div className={s.actions}>
-        <Button appearance="primary" icon={running || props.busy ? <Spinner size="tiny" /> : <PlayRegular />} disabled={Boolean(running) || props.busy} onClick={props.onRun}>
-          {running ? "Searching…" : "Run search"}
+        </Stack>
+
+        <Box sx={{ mt: 2 }}>
+          {running && run ? (
+            <>
+              <Typography variant="body2" sx={{ mb: 1 }}>{waiting ? "Waiting for the free AI quota…" : `${STAGE_LABEL[run.stage ?? "profile"]} · ${run.stats.fetched ?? 0} jobs scanned`}</Typography>
+              <LinearProgress variant="determinate" value={stageProgress(run) * 100} />
+            </>
+          ) : run?.status === "failed" ? (
+            <Alert severity="error" variant="outlined">Last run failed: {run.error}</Alert>
+          ) : (
+            <Typography variant="body2" color="text.secondary">
+              {run ? `Last run ${runLabel(run)}: ${run.stats.stored ?? 0} matching jobs, ${run.stats.newJobs ?? 0} new` : "Not run yet"}
+              {f.dailyAutoSearch ? " · runs every morning" : ""}
+            </Typography>
+          )}
+          {missing.length > 0 && !running && (
+            <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 1 }}>
+              No public job board found for {missing.map((x) => x.name).join(", ")}.
+            </Typography>
+          )}
+        </Box>
+      </CardContent>
+      <CardActions disableSpacing sx={{ px: 2.5, pb: 2.5, pt: 1, gap: 1, flexWrap: "wrap" }}>
+        <Button variant="contained" onClick={props.onView} disabled={!toReview && !(stats.shortlisted || stats.approved)}>
+          {toReview ? `Review ${toReview} job${toReview === 1 ? "" : "s"}` : "View jobs"}
         </Button>
-        <Button icon={<BriefcaseRegular />} onClick={props.onView}>View jobs</Button>
-      </div>
+        <Button variant="tonal" startIcon={running || props.busy ? <CircularProgress size={16} /> : <PlayArrowOutlined />} disabled={Boolean(running) || props.busy} onClick={props.onRun}>
+          {running ? "Searching…" : "Run now"}
+        </Button>
+      </CardActions>
     </Card>
   );
 }
@@ -89,9 +111,9 @@ export function FilterCard(props: {
 export function FilterForm({ open, initial, onClose, onSaved, notify }: {
   open: boolean; initial: Filter | null; onClose: () => void; onSaved: (f: Filter, runNow: boolean) => void; notify: Notify;
 }) {
-  const s = useStyles();
-  const start = initial ?? BLANK;
-  const [p, setP] = React.useState({ ...BLANK, ...start });
+  const t = useTheme();
+  const fullScreen = useMediaQuery(t.breakpoints.down("sm"));
+  const [p, setP] = React.useState({ ...BLANK });
   const [text, setText] = React.useState({ locations: "", industries: "", targetCompanies: "", excludeKeywords: "" });
   const [busy, setBusy] = React.useState(false);
   const [errors, setErrors] = React.useState<Record<string, string>>({});
@@ -114,7 +136,7 @@ export function FilterForm({ open, initial, onClose, onSaved, notify }: {
     try {
       if (initial) {
         const r = await api<{ filter: Filter; criteriaChanged: boolean; cleared: number }>(`/api/filters/${initial.id}`, { method: "PUT", json: body });
-        notify(r.criteriaChanged && r.cleared ? `Filter saved. Cleared ${r.cleared} matches found with the old settings.` : "Filter saved", "success");
+        notify(r.criteriaChanged && r.cleared ? `Saved. Removed ${r.cleared} jobs found with the old settings.` : "Filter saved", "success");
         onSaved(r.filter, runNow);
       } else {
         const r = await api<{ filter: Filter }>("/api/filters", { method: "POST", json: body });
@@ -130,75 +152,57 @@ export function FilterForm({ open, initial, onClose, onSaved, notify }: {
     }
   }
 
+  const grid2 = { display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, gap: 2 } as const;
   return (
-    <OverlayDrawer open={open} onOpenChange={(_, d) => !d.open && onClose()} position="end" size="medium">
-      <DrawerHeader>
-        <DrawerHeaderTitle action={<Button appearance="subtle" aria-label="Close" icon={<DismissRegular />} onClick={onClose} />}>
-          {initial ? `Edit "${initial.name}"` : "New search filter"}
-        </DrawerHeaderTitle>
-        <Caption1>Each filter keeps its own list of jobs. Changing what a filter searches for clears the matches you have not reviewed yet.</Caption1>
-      </DrawerHeader>
-      <DrawerBody>
-        <form className={s.form} onSubmit={(e) => { e.preventDefault(); void save(false); }} noValidate>
-          <Field label="Filter name" required validationMessage={errors.name} hint='e.g. "APM Delhi NCR" or "Remote PM"'>
-            <Input value={p.name} maxLength={60} onChange={(_, d) => setP({ ...p, name: d.value })} />
-          </Field>
-          <div className={s.row}>
-            <Field label="Function" required validationMessage={errors.function} hint="e.g. Product Management">
-              <Input value={p.function} maxLength={80} onChange={(_, d) => setP({ ...p, function: d.value })} />
-            </Field>
-            <Field label="Seniority">
-              <Dropdown value={LABELS.SENIORITY[p.seniority]} selectedOptions={[p.seniority]} onOptionSelect={(_, d) => d.optionValue && setP({ ...p, seniority: d.optionValue as Preferences["seniority"] })}>
-                {Object.entries(LABELS.SENIORITY).map(([k, v]) => <Option key={k} value={k}>{v}</Option>)}
-              </Dropdown>
-            </Field>
-          </div>
-          <div className={s.row}>
-            <Field label="Locations" required validationMessage={errors.locations} hint="Comma separated, up to 5. Noida also covers Delhi NCR.">
-              <Input value={text.locations} onChange={(_, d) => setText({ ...text, locations: d.value })} placeholder="Noida, Gurugram" />
-            </Field>
-            <Field label="Job type">
-              <Dropdown value={LABELS.JOB_TYPE[p.jobType]} selectedOptions={[p.jobType]} onOptionSelect={(_, d) => d.optionValue && setP({ ...p, jobType: d.optionValue as Preferences["jobType"] })}>
-                {Object.entries(LABELS.JOB_TYPE).map(([k, v]) => <Option key={k} value={k}>{v}</Option>)}
-              </Dropdown>
-            </Field>
-          </div>
-          <Field label="Work mode" hint="Remote jobs only show if they are open to your country.">
-            <RadioGroup layout="horizontal" value={p.remote} onChange={(_, d) => setP({ ...p, remote: d.value as Preferences["remote"] })}>
-              <Radio value="any" label="Any" />
-              <Radio value="remote" label="Remote only" />
-              <Radio value="hybrid" label="Hybrid" />
-              <Radio value="onsite" label="On-site" />
-            </RadioGroup>
-          </Field>
-          <Field label="Describe the job in one line" hint="Optional. Helps the AI agents when an AI key is set." validationMessage={errors.brief}>
-            <Textarea value={p.brief} maxLength={500} resize="vertical" onChange={(_, d) => setP({ ...p, brief: d.value })} />
-          </Field>
-          <Field label="Target companies" hint="Optional, up to 25. Their career pages are checked first." validationMessage={errors.targetCompanies}>
-            <Input value={text.targetCompanies} onChange={(_, d) => setText({ ...text, targetCompanies: d.value })} placeholder="Groww, Razorpay, Zomato" />
-          </Field>
-          <div className={s.row}>
-            <Field label="Industries" hint="Optional" validationMessage={errors.industries}>
-              <Input value={text.industries} onChange={(_, d) => setText({ ...text, industries: d.value })} placeholder="Fintech, E-commerce" />
-            </Field>
-            <Field label="Exclude roles mentioning" hint="Optional" validationMessage={errors.excludeKeywords}>
-              <Input value={text.excludeKeywords} onChange={(_, d) => setText({ ...text, excludeKeywords: d.value })} placeholder="Night shift" />
-            </Field>
-          </div>
-          <Switch checked={p.dailyAutoSearch} onChange={(_, d) => setP({ ...p, dailyAutoSearch: d.checked })} label="Run this filter automatically every morning" />
+    <Dialog open={open} onClose={onClose} fullScreen={fullScreen} maxWidth="md" fullWidth>
+      <DialogTitle>{initial ? `Edit "${initial.name}"` : "New search filter"}</DialogTitle>
+      <DialogContent>
+        <DialogContentText variant="body2" sx={{ mb: 2 }}>
+          JobPilot only keeps jobs that fit every setting below. Changing them later removes the jobs you haven&apos;t reviewed yet.
+        </DialogContentText>
+        <Stack component="form" spacing={2.5} onSubmit={(e) => { e.preventDefault(); void save(false); }} noValidate sx={{ pt: 1 }}>
+          <TextField label="Filter name" required value={p.name} onChange={(e) => setP({ ...p, name: e.target.value })} error={Boolean(errors.name)} helperText={errors.name ?? 'e.g. "APM Delhi NCR" or "Remote PM"'} slotProps={{ htmlInput: { maxLength: 60 } }} />
+          <Box sx={grid2}>
+            <TextField label="Role / function" required value={p.function} onChange={(e) => setP({ ...p, function: e.target.value })} error={Boolean(errors.function)} helperText={errors.function ?? "Must appear in the job title, e.g. Product Management"} slotProps={{ htmlInput: { maxLength: 80 } }} />
+            <TextField select label="Seniority" value={p.seniority} onChange={(e) => setP({ ...p, seniority: e.target.value as Preferences["seniority"] })} helperText="Roles well above or below are left out">
+              {Object.entries(LABELS.SENIORITY).map(([k, v]) => <MenuItem key={k} value={k}>{v}</MenuItem>)}
+            </TextField>
+          </Box>
+          <Box sx={grid2}>
+            <TextField label="Locations" required value={text.locations} onChange={(e) => setText({ ...text, locations: e.target.value })} error={Boolean(errors.locations)} helperText={errors.locations ?? "Comma separated, up to 5. Noida also covers Delhi NCR."} placeholder="Noida, Gurugram" />
+            <TextField select label="Job type" value={p.jobType} onChange={(e) => setP({ ...p, jobType: e.target.value as Preferences["jobType"] })}>
+              {Object.entries(LABELS.JOB_TYPE).map(([k, v]) => <MenuItem key={k} value={k}>{v}</MenuItem>)}
+            </TextField>
+          </Box>
+          <Box>
+            <Typography variant="subtitle2" gutterBottom>Work mode</Typography>
+            <ToggleButtonGroup exclusive value={p.remote} onChange={(_, v) => v && setP({ ...p, remote: v })} size="small" aria-label="Work mode">
+              {Object.entries(LABELS.MODE_SHORT).map(([k, v]) => <ToggleButton key={k} value={k}>{v}</ToggleButton>)}
+            </ToggleButtonGroup>
+            <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 0.5 }}>
+              Remote jobs count only if they are open to your country. &quot;Remote, US only&quot; is left out for India.
+            </Typography>
+          </Box>
+          <TextField label="Target companies" value={text.targetCompanies} onChange={(e) => setText({ ...text, targetCompanies: e.target.value })} error={Boolean(errors.targetCompanies)} helperText={errors.targetCompanies ?? "Optional, up to 25. JobPilot looks up each company's own job board and searches it first."} placeholder="Amazon, Razorpay, Zomato" />
+          <Box sx={grid2}>
+            <TextField label="Industries" value={text.industries} onChange={(e) => setText({ ...text, industries: e.target.value })} helperText="Optional" placeholder="Fintech, E-commerce" />
+            <TextField label="Leave out jobs mentioning" value={text.excludeKeywords} onChange={(e) => setText({ ...text, excludeKeywords: e.target.value })} helperText="Optional" placeholder="Night shift" />
+          </Box>
+          <TextField label="Describe the job in one line" multiline minRows={2} value={p.brief} onChange={(e) => setP({ ...p, brief: e.target.value })} helperText="Optional. Used by the AI agents when AI is on." slotProps={{ htmlInput: { maxLength: 500 } }} />
+          <FormControlLabel control={<Switch checked={p.dailyAutoSearch} onChange={(e) => setP({ ...p, dailyAutoSearch: e.target.checked })} />} label="Run this filter automatically every morning" />
           <button type="submit" hidden />
-        </form>
-      </DrawerBody>
-      <DrawerFooter>
-        <Button appearance="primary" icon={<PlayRegular />} disabled={busy} onClick={() => save(true)}>{busy ? "Saving…" : "Save and run"}</Button>
-        <Button disabled={busy} onClick={() => save(false)}>Save</Button>
-        <Button appearance="subtle" onClick={onClose}>Cancel</Button>
-      </DrawerFooter>
-    </OverlayDrawer>
+        </Stack>
+      </DialogContent>
+      <DialogActions sx={{ px: 3, pb: 2.5 }}>
+        <Button onClick={onClose}>Cancel</Button>
+        <Button variant="outlined" disabled={busy} onClick={() => save(false)}>Save</Button>
+        <Button variant="contained" startIcon={<PlayArrowOutlined />} disabled={busy} onClick={() => save(true)}>{busy ? "Saving…" : "Save and run"}</Button>
+      </DialogActions>
+    </Dialog>
   );
 }
 
-/** Filter actions shared by the Overview and Filters pages. */
+/** Filter actions and dialogs, shared by the Home and Filters pages. */
 export function useFilterActions(me: Me, reload: () => Promise<void>, notify: Notify) {
   const [editing, setEditing] = React.useState<Filter | null>(null);
   const [formOpen, setFormOpen] = React.useState(false);
@@ -206,7 +210,7 @@ export function useFilterActions(me: Me, reload: () => Promise<void>, notify: No
   const [confirm, setConfirm] = React.useState<null | { kind: "delete" | "clear"; filter: Filter }>(null);
 
   const run = React.useCallback(async (filterId: string | "all") => {
-    if (!me.resume) return notify("Upload your resume first (Resume & profile).", "error");
+    if (!me.resume) return notify("Upload your resume first (Profile).", "error");
     setBusyId(filterId);
     try {
       await api("/api/searches", { method: "POST", json: filterId === "all" ? { all: true } : { filterId } });
@@ -231,43 +235,39 @@ export function useFilterActions(me: Me, reload: () => Promise<void>, notify: No
           if (runNow) await run(f.id);
         }}
       />
-      <Dialog open={Boolean(confirm)} onOpenChange={(_, d) => !d.open && setConfirm(null)}>
-        <DialogSurface>
-          <DialogBody>
-            <DialogTitle>{confirm?.kind === "delete" ? `Delete "${confirm.filter.name}"?` : `Clear matches for "${confirm?.filter.name}"?`}</DialogTitle>
-            <DialogContent>
-              <Body1>
-                {confirm?.kind === "delete"
-                  ? "The filter, its search history and its unreviewed, shortlisted and dismissed jobs are removed. Approved and applied jobs stay in your lists."
-                  : "New and dismissed matches for this filter are removed so the next run starts clean. Shortlisted, approved and applied jobs stay."}
-              </Body1>
-            </DialogContent>
-            <DialogActions>
-              <Button onClick={() => setConfirm(null)}>Cancel</Button>
-              <Button
-                appearance="primary"
-                onClick={async () => {
-                  const c = confirm!;
-                  setConfirm(null);
-                  try {
-                    if (c.kind === "delete") {
-                      await api(`/api/filters/${c.filter.id}`, { method: "DELETE" });
-                      notify(`Deleted "${c.filter.name}"`, "success");
-                    } else {
-                      const r = await api<{ cleared: number }>(`/api/filters/${c.filter.id}/clear`, { method: "POST" });
-                      notify(`Cleared ${r.cleared} matches`, "success");
-                    }
-                    await reload();
-                  } catch (e) {
-                    notify(e instanceof Error ? e.message : "Failed", "error");
-                  }
-                }}
-              >
-                {confirm?.kind === "delete" ? "Delete" : "Clear"}
-              </Button>
-            </DialogActions>
-          </DialogBody>
-        </DialogSurface>
+      <Dialog open={Boolean(confirm)} onClose={() => setConfirm(null)} maxWidth="xs">
+        <DialogTitle>{confirm?.kind === "delete" ? `Delete "${confirm.filter.name}"?` : `Clear "${confirm?.filter.name}"?`}</DialogTitle>
+        <DialogContent>
+          <DialogContentText>
+            {confirm?.kind === "delete"
+              ? "The filter, its search history and the jobs you haven't approved are removed. Approved and applied jobs stay."
+              : "Jobs you haven't reviewed (and dismissed ones) are removed, so the next run starts clean. Shortlisted, approved and applied jobs stay."}
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setConfirm(null)}>Cancel</Button>
+          <Button
+            color="error"
+            onClick={async () => {
+              const c = confirm!;
+              setConfirm(null);
+              try {
+                if (c.kind === "delete") {
+                  await api(`/api/filters/${c.filter.id}`, { method: "DELETE" });
+                  notify(`Deleted "${c.filter.name}"`, "success");
+                } else {
+                  const r = await api<{ cleared: number }>(`/api/filters/${c.filter.id}/clear`, { method: "POST" });
+                  notify(`Removed ${r.cleared} jobs`, "success");
+                }
+                await reload();
+              } catch (e) {
+                notify(e instanceof Error ? e.message : "Failed", "error");
+              }
+            }}
+          >
+            {confirm?.kind === "delete" ? "Delete" : "Clear"}
+          </Button>
+        </DialogActions>
       </Dialog>
     </>
   );
@@ -288,44 +288,46 @@ export function latestRun(me: Me, f: Filter, view: (x: Search) => Search) {
   return r ? view(r) : undefined;
 }
 
-export function FiltersPage({ me, view, onViewJobs, actions }: {
-  me: Me; view: (x: Search) => Search; onViewJobs: (filterId: string) => void;
-  actions: ReturnType<typeof useFilterActions>;
-}) {
-  const s = useStyles();
+export function FilterGrid({ me, view, actions, onView }: { me: Me; view: (x: Search) => Search; actions: ReturnType<typeof useFilterActions>; onView: (filterId: string) => void }) {
+  return (
+    <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))", gap: 2 }}>
+      {me.filters.map((f) => (
+        <FilterCard
+          key={f.id}
+          filter={f}
+          stats={me.stats[f.id] ?? {}}
+          run={latestRun(me, f, view)}
+          busy={actions.busyId === f.id || actions.busyId === "all"}
+          onRun={() => actions.run(f.id)}
+          onEdit={() => actions.edit(f)}
+          onView={() => onView(f.id)}
+          onClear={() => actions.clear(f)}
+          onDelete={() => actions.del(f)}
+        />
+      ))}
+    </Box>
+  );
+}
+
+export function FiltersPage({ me, view, onViewJobs, actions }: { me: Me; view: (x: Search) => Search; onViewJobs: (filterId: string) => void; actions: ReturnType<typeof useFilterActions> }) {
+  const t = useTheme();
   return (
     <>
-      <div className={s.head}>
-        <Body1>Save one filter per kind of job you want, for example one for Delhi NCR and one for remote roles.</Body1>
-        <div className={s.actions} style={{ marginTop: 0 }}>
-          {me.filters.length > 1 && <Button icon={<PlayRegular />} disabled={actions.busyId === "all"} onClick={() => actions.run("all")}>Run all</Button>}
-          <Button appearance="primary" icon={<AddRegular />} onClick={actions.create}>New filter</Button>
-        </div>
-      </div>
+      <Stack direction="row" spacing={1} sx={{ mb: 3, justifyContent: "flex-end" }}>
+        {me.filters.length > 1 && <Button variant="outlined" startIcon={<PlayArrowOutlined />} disabled={actions.busyId === "all"} onClick={() => actions.run("all")}>Run all</Button>}
+        <Button variant="contained" startIcon={<AddOutlined />} onClick={actions.create}>New filter</Button>
+      </Stack>
       {me.filters.length === 0 ? (
-        <Card className={s.empty}>
-          <FilterRegular fontSize={40} />
-          <Text weight="semibold" size={400}>No filters yet</Text>
-          <Body1>Create a filter with the role, locations and seniority you want. JobPilot searches job boards for it and keeps the matches together.</Body1>
-          <Button appearance="primary" icon={<AddRegular />} onClick={actions.create}>Create your first filter</Button>
+        <Card sx={{ p: 5, textAlign: "center" }}>
+          <FilterAltOutlined sx={{ fontSize: 40, color: t.m3.primary }} />
+          <Typography variant="h6" sx={{ mt: 1 }}>No filters yet</Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 480, mx: "auto", my: 1.5 }}>
+            A filter is one kind of job you want, for example &quot;APM in Delhi NCR&quot;. JobPilot searches for it and keeps its jobs together.
+          </Typography>
+          <Button variant="contained" startIcon={<AddOutlined />} onClick={actions.create}>Create your first filter</Button>
         </Card>
       ) : (
-        <div className={s.grid}>
-          {me.filters.map((f) => (
-            <FilterCard
-              key={f.id}
-              filter={f}
-              stats={me.stats[f.id] ?? {}}
-              run={latestRun(me, f, view)}
-              busy={actions.busyId === f.id || actions.busyId === "all"}
-              onRun={() => actions.run(f.id)}
-              onEdit={() => actions.edit(f)}
-              onView={() => onViewJobs(f.id)}
-              onClear={() => actions.clear(f)}
-              onDelete={() => actions.del(f)}
-            />
-          ))}
-        </div>
+        <FilterGrid me={me} view={view} actions={actions} onView={onViewJobs} />
       )}
     </>
   );

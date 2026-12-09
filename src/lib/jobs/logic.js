@@ -107,6 +107,77 @@ export function normalizeAshby(body, company) {
   );
 }
 
+// GET https://api.smartrecruiters.com/v1/companies/{company}/postings  (public postings API)
+export function normalizeSmartRecruiters(body, company) {
+  return (body && Array.isArray(body.content) ? body.content : []).map((j) => {
+    const loc = j.location || {};
+    return job({
+      source: "smartrecruiters",
+      sourceId: j.id,
+      title: j.name,
+      company: company || (j.company && j.company.name),
+      location: loc.fullLocation || [loc.city, loc.region, loc.country].filter(Boolean).join(", "),
+      remote: loc.remote ? "remote" : loc.hybrid ? "hybrid" : "unknown",
+      url: j.ref ? "https://jobs.smartrecruiters.com/" + encodeURIComponent((j.company && j.company.identifier) || "") + "/" + encodeURIComponent(j.id) : undefined,
+      postedAt: j.releasedDate,
+      description: [j.department && j.department.label, j.function && j.function.label, j.experienceLevel && j.experienceLevel.label].filter(Boolean).join(" · "),
+    });
+  });
+}
+
+// GET https://apply.workable.com/api/v1/widget/accounts/{account}  (public job widget feed)
+export function normalizeWorkable(body, company) {
+  return (body && Array.isArray(body.jobs) ? body.jobs : []).map((j) =>
+    job({
+      source: "workable",
+      sourceId: j.shortcode || j.url,
+      title: j.title,
+      company: company || body.name,
+      location: [j.city, j.state, j.country].filter(Boolean).join(", ") || (j.locations || []).map((l) => [l.city, l.country].filter(Boolean).join(", ")).join("; "),
+      remote: j.telecommuting ? "remote" : "unknown",
+      url: j.url || j.shortlink,
+      applyUrl: j.application_url,
+      postedAt: j.published_on || j.created_at,
+      description: j.description || "",
+    }),
+  );
+}
+
+// GET https://{company}.recruitee.com/api/offers/  (public careers API)
+export function normalizeRecruitee(body, company) {
+  return (body && Array.isArray(body.offers) ? body.offers : []).map((j) =>
+    job({
+      source: "recruitee",
+      sourceId: j.id,
+      title: j.title,
+      company: company || j.company_name,
+      location: j.location || [j.city, j.country].filter(Boolean).join(", "),
+      remote: j.remote ? "remote" : j.hybrid ? "hybrid" : "unknown",
+      url: j.careers_url,
+      applyUrl: j.careers_apply_url,
+      postedAt: j.published_at || j.created_at,
+      description: [j.description, j.requirements].filter(Boolean).join("\n"),
+    }),
+  );
+}
+
+// GET https://www.amazon.jobs/en/search.json  (the public search behind amazon.jobs)
+export function normalizeAmazon(body) {
+  return (body && Array.isArray(body.jobs) ? body.jobs : []).map((j) =>
+    job({
+      source: "amazon.jobs",
+      sourceId: j.id_icims || j.id,
+      title: j.title,
+      company: "Amazon",
+      location: j.normalized_location || j.location || "",
+      url: j.job_path ? "https://www.amazon.jobs" + j.job_path : undefined,
+      applyUrl: j.url_next_step,
+      postedAt: j.posted_date ? String(j.posted_date).replace(/\s+/g, " ") : undefined,
+      description: [j.description, j.basic_qualifications && "Basic qualifications:\n" + j.basic_qualifications, j.preferred_qualifications && "Preferred qualifications:\n" + j.preferred_qualifications].filter(Boolean).join("\n\n"),
+    }),
+  );
+}
+
 // GET https://remotive.com/api/remote-jobs?search=... (attribution + link back required by Remotive)
 export function normalizeRemotive(body) {
   return (body && body.jobs ? body.jobs : []).map((j) =>
@@ -194,7 +265,7 @@ export function fingerprint(j) {
 
 export function dedupe(jobs) {
   const seen = new Map();
-  const rank = { greenhouse: 5, lever: 5, ashby: 5, adzuna: 3, jooble: 2, remotive: 4, remoteok: 4, himalayas: 4, weworkremotely: 4 };
+  const rank = { greenhouse: 5, lever: 5, ashby: 5, smartrecruiters: 5, workable: 5, recruitee: 5, "amazon.jobs": 5, adzuna: 3, jooble: 2, remotive: 4, remoteok: 4, himalayas: 4, weworkremotely: 4 };
   for (const j of jobs) {
     if (!j || !j.title || !j.company || !j.url) continue;
     const fp = fingerprint(j);
@@ -258,7 +329,7 @@ const INDIA_CITIES = ["ahmedabad", "jaipur", "kochi", "cochin", "indore", "coimb
 
 /** Country -> words that identify it in a job location. Regions count as allowed for their members. */
 const COUNTRIES = {
-  india: { words: ["india", "in"].concat(INDIA_CITIES), regions: ["apac", "asia", "asia pacific", "south asia"] },
+  india: { words: ["india", "in", "ind"].concat(INDIA_CITIES), regions: ["apac", "asia", "asia pacific", "south asia"] },
   us: { words: ["us", "usa", "united states", "united states of america", "america", "san francisco", "new york", "nyc", "seattle", "austin", "boston", "chicago", "los angeles", "phoenix", "denver", "atlanta"], regions: ["americas", "north america", "na"] },
   canada: { words: ["canada", "toronto", "vancouver", "montreal"], regions: ["americas", "north america", "na"] },
   uk: { words: ["uk", "united kingdom", "england", "london", "great britain", "gb", "scotland"], regions: ["europe", "emea", "eu"] },
@@ -280,7 +351,7 @@ const COUNTRIES = {
 };
 const WORLDWIDE = ["anywhere", "worldwide", "global", "world", "anywhere in the world", "international", "earth"];
 // Two-letter words that are too ambiguous to read as a country unless they stand alone.
-const AMBIGUOUS = new Set(["in", "us", "na", "gb", "eu", "sea"]);
+const AMBIGUOUS = new Set(["in", "ind", "us", "na", "gb", "eu", "sea"]);
 
 function countriesIn(jobLoc) {
   const parts = String(jobLoc || "")

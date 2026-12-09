@@ -44,6 +44,9 @@ export const jobQuerySchema = z.object({
   searchId: objectId.optional(),
   q: z.string().trim().max(80).optional(),
   sort: z.enum(["score", "newest"]).optional(),
+  run: objectId.or(z.literal("earlier")).optional(),
+  page: z.coerce.number().int().min(1).max(1000).optional(),
+  pageSize: z.coerce.number().int().min(5).max(100).optional(),
 });
 
 export const approveSchema = z.object({

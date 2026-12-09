@@ -307,6 +307,7 @@ export function searchView(s: Record<string, any>) {
     finishedAt: (s.finishedAt ?? undefined) as Date | undefined,
     stats: (s.stats ?? {}) as Record<string, number>,
     error: s.error as string | undefined,
+    targets: (s.targets ?? undefined) as { name: string; via: string; found: boolean }[] | undefined,
     nextRunAt: (s.nextRunAt ?? undefined) as Date | undefined,
   };
 }
@@ -434,6 +435,10 @@ export interface JobQuery {
   searchId?: string;
   q?: string;
   sort?: "score" | "newest";
+  /** Only jobs first found by this run, so each job belongs to exactly one run. */
+  run?: string;
+  page?: number;
+  pageSize?: number;
 }
 
 const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -442,6 +447,7 @@ function jobScope(userId: string, opts: JobQuery) {
   const q: Record<string, unknown> = { userId: oid(userId) };
   if (opts.filterId) q.filterId = oid(opts.filterId);
   if (opts.searchId) q.searchIds = oid(opts.searchId);
+  if (opts.run && opts.run !== "earlier") q.firstSearchId = oid(opts.run);
   if (opts.minScore) q.score = { $gte: opts.minScore };
   if (opts.q) {
     const rx = new RegExp(escapeRegex(opts.q.slice(0, 80)), "i");
@@ -451,20 +457,34 @@ function jobScope(userId: string, opts: JobQuery) {
 }
 
 export async function listJobs(userId: string, opts: JobQuery = {}): Promise<JobListItem[]> {
+  return (await pageJobs(userId, opts)).jobs;
+}
+
+/** One page of jobs plus the total in scope. */
+export async function pageJobs(userId: string, opts: JobQuery = {}): Promise<{ jobs: JobListItem[]; total: number }> {
   const db = await getDb();
   const q = jobScope(userId, opts);
   if (opts.status) q.status = opts.status;
-  const [rows, filters] = await Promise.all([
+  if (opts.run === "earlier") {
+    // Jobs whose first run is gone (or predates run tracking).
+    const ids = await db.collection("searches").find({ userId: oid(userId), ...(opts.filterId ? { filterId: oid(opts.filterId) } : {}) }, { projection: { _id: 1 } }).toArray();
+    q.firstSearchId = { $nin: ids.map((x) => x._id) };
+  }
+  const size = Math.min(opts.pageSize ?? opts.limit ?? 300, 1000);
+  const skip = opts.page && opts.page > 1 ? (opts.page - 1) * size : 0;
+  const [rows, filters, total] = await Promise.all([
     db
       .collection("jobs")
       .find(q, { projection: { description: 0, tailoredEnc: 0 } })
       .sort(opts.sort === "newest" ? { createdAt: -1, score: -1 } : { score: -1, createdAt: -1 })
-      .limit(Math.min(opts.limit ?? 300, 1000))
+      .skip(skip)
+      .limit(size)
       .toArray(),
     db.collection("filters").find({ userId: oid(userId) }, { projection: { name: 1 } }).toArray(),
+    db.collection("jobs").countDocuments(q),
   ]);
   const names = new Map(filters.map((f) => [f._id.toHexString(), f.name as string]));
-  return rows.map((r) => {
+  const jobs = rows.map((r) => {
     const filterId = r.filterId ? (r.filterId as ObjectId).toHexString() : undefined;
     return {
       id: r._id.toHexString(),
@@ -489,6 +509,7 @@ export async function listJobs(userId: string, opts: JobQuery = {}): Promise<Job
       foundAt: r.createdAt,
     };
   });
+  return { jobs, total };
 }
 
 /** Job counts per status for the same scope as listJobs (ignores the status itself). */
@@ -498,6 +519,27 @@ export async function countJobs(userId: string, opts: JobQuery = {}) {
   const out: Record<string, number> = { new: 0, shortlisted: 0, approved: 0, applied: 0, dismissed: 0, rejected: 0 };
   for (const r of rows) out[r._id as string] = r.n as number;
   return out;
+}
+
+/**
+ * The runs of one filter that found jobs in a given status, newest first, with how many each found.
+ * Every job sits under the run that first found it.
+ */
+export async function jobRuns(userId: string, filterId: string, status: string) {
+  const db = await getDb();
+  const uid = oid(userId);
+  const fid = oid(filterId);
+  const [groups, searches] = await Promise.all([
+    db.collection("jobs").aggregate([{ $match: { userId: uid, filterId: fid, status } }, { $group: { _id: "$firstSearchId", n: { $sum: 1 }, best: { $max: "$score" } } }]).toArray(),
+    db.collection("searches").find({ userId: uid, filterId: fid }, { projection: { state: 0 } }).sort({ createdAt: -1 }).limit(100).toArray(),
+  ]);
+  const byRun = new Map(groups.map((g) => [g._id ? String(g._id) : "none", g]));
+  const runs = searches
+    .filter((x) => byRun.has(x._id.toHexString()))
+    .map((x) => ({ ...searchView(x), count: byRun.get(x._id.toHexString())!.n as number, best: byRun.get(x._id.toHexString())!.best as number }));
+  const known = new Set(runs.map((r) => r.id));
+  const orphan = groups.filter((g) => !g._id || !known.has(String(g._id))).reduce((a, g) => a + (g.n as number), 0);
+  return { runs, earlier: orphan };
 }
 
 /** Per-filter totals for the overview. */

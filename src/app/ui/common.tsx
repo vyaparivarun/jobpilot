@@ -23,11 +23,16 @@ export function stageProgress(x: Search) {
 
 const JOB_TYPE = { "full-time": "Full-time", "part-time": "Part-time", contract: "Contract", internship: "Internship" } as const;
 const SENIORITY = { entry: "Entry level", associate: "Associate", mid: "Mid level", senior: "Senior", lead: "Lead / Principal" } as const;
-const MODE = { any: "Any work mode", remote: "Remote only", hybrid: "Hybrid", onsite: "On-site" } as const;
-export const LABELS = { JOB_TYPE, SENIORITY, MODE };
+const MODE = { any: "any work mode", remote: "remote only", hybrid: "hybrid", onsite: "on-site" } as const;
+const MODE_SHORT = { any: "Any", remote: "Remote only", hybrid: "Hybrid", onsite: "On-site" } as const;
+export const LABELS = { JOB_TYPE, SENIORITY, MODE, MODE_SHORT };
 
-export function filterChips(f: Filter) {
-  return [f.function, SENIORITY[f.seniority], f.locations.join(", "), MODE[f.remote], JOB_TYPE[f.jobType]].filter(Boolean);
+/** One readable line: "Associate Product Management · Noida · any work mode · targets Amazon". */
+export function filterSummary(f: Filter) {
+  const parts = [`${SENIORITY[f.seniority]} ${f.function}`, f.locations.join(", "), MODE[f.remote]];
+  if (f.jobType !== "full-time") parts.push(JOB_TYPE[f.jobType].toLowerCase());
+  if (f.targetCompanies.length) parts.push(`targets ${f.targetCompanies.slice(0, 3).join(", ")}${f.targetCompanies.length > 3 ? ` +${f.targetCompanies.length - 3}` : ""}`);
+  return parts.filter(Boolean).join(" · ");
 }
 
 export function timeAgo(iso?: string) {
@@ -39,7 +44,7 @@ export function timeAgo(iso?: string) {
   return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" });
 }
 
-export function runLabel(x: Search) {
+export function runLabel(x: Pick<Search, "createdAt" | "trigger">) {
   return `${new Date(x.createdAt).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}${x.trigger === "daily" ? " (daily)" : ""}`;
 }
 

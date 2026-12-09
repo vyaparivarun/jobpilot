@@ -35,6 +35,7 @@ const routes = {
   filters: () => import("@/app/api/filters/route"),
   filter: () => import("@/app/api/filters/[id]/route"),
   filterClear: () => import("@/app/api/filters/[id]/clear/route"),
+  jobRuns: () => import("@/app/api/jobs/runs/route"),
   searches: () => import("@/app/api/searches/route"),
   jobs: () => import("@/app/api/jobs/route"),
   job: () => import("@/app/api/jobs/[id]/route"),
@@ -361,6 +362,51 @@ describe.skipIf(!mongoUri)("API end-to-end", () => {
       expect(await (await getDb()).collection("searches").countDocuments({ _id: new (await import("mongodb")).ObjectId(sid) })).toBe(0);
     } finally {
       fetchSpy.mockRestore();
+    }
+  });
+
+  it("searches the filter's target companies, groups jobs by run with pages, and drops jobs that break the filter", async () => {
+    const { getDb } = await import("@/lib/db");
+    const { ObjectId } = await import("mongodb");
+    const db = await getDb();
+    const owner = (await db.collection("resumes").findOne({}))!.userId as InstanceType<typeof ObjectId>;
+    // A leftover from older matching rules: remote, but US only. It must not survive the next run.
+    await db.collection("jobs").insertOne({ userId: owner, filterId: new ObjectId(filterA), fingerprint: "stale-us", title: "Product Manager", company: "Old Co", location: "Remote - United States", remote: "remote", description: "", status: "new", score: 99, url: "https://x", createdAt: new Date() });
+    const amazonJobs = Array.from({ length: 12 }, (_, i) => ({ id_icims: String(3000 + i), title: `Product Manager ${i}, Amazon Pay`, normalized_location: "Gurugram, Haryana, IND", job_path: `/en/jobs/${3000 + i}/pm`, posted_date: "December 1, 2026", description: "SQL roadmap" }));
+    amazonJobs.push({ id_icims: "4000", title: "Product Manager, Ads", normalized_location: "Seattle, Washington, USA", job_path: "/en/jobs/4000/pm", posted_date: "December 1, 2026", description: "" });
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input instanceof Request ? input.url : input);
+      if (url.startsWith("https://www.amazon.jobs/en/search.json")) return Response.json({ hits: amazonJobs.length, jobs: amazonJobs });
+      return new Response("nope", { status: 404 });
+    });
+    setLlmForTests(null);
+    try {
+      await db.collection("filters").updateOne({ _id: new ObjectId(filterA) }, { $set: { targetCompanies: ["Amazon"] } });
+      const { createSearch } = await import("@/lib/repo");
+      const { advanceSearch } = await import("@/lib/pipeline");
+      const id = await createSearch(owner.toHexString(), filterA);
+      const r = await advanceSearch(id, { budgetMs: 30_000 });
+      expect(r.status).toBe("completed");
+      expect(r.targets).toEqual([{ name: "Amazon", via: "its careers site", found: true }]);
+      expect(r.stats.removedStale).toBeGreaterThanOrEqual(1);
+      expect(await db.collection("jobs").findOne({ fingerprint: "stale-us" })).toBeNull();
+      const amazon = await db.collection("jobs").find({ filterId: new ObjectId(filterA), company: "Amazon" }).toArray();
+      expect(amazon.length).toBe(12); // the Seattle role is left out
+      expect(amazon.every((j) => j.matchReasons.includes("Target company"))).toBe(true);
+
+      const { GET: runsGet } = await routes.jobRuns();
+      const grouped = await (await runsGet(req(`/api/jobs/runs?filterId=${filterA}&status=new`))).json();
+      expect(grouped.runs[0]).toMatchObject({ id, count: 12 });
+      const { GET } = await routes.jobs();
+      const p1 = await (await GET(req(`/api/jobs?filterId=${filterA}&status=new&run=${id}&page=1&pageSize=5`))).json();
+      const p3 = await (await GET(req(`/api/jobs?filterId=${filterA}&status=new&run=${id}&page=3&pageSize=5`))).json();
+      expect(p1.total).toBe(12);
+      expect(p1.jobs).toHaveLength(5);
+      expect(p3.jobs).toHaveLength(2);
+      expect(p1.counts.new).toBeGreaterThanOrEqual(12);
+    } finally {
+      fetchSpy.mockRestore();
+      await db.collection("filters").updateOne({ _id: new ObjectId(filterA) }, { $set: { targetCompanies: [] } });
     }
   });
 

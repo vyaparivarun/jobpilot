@@ -14,6 +14,12 @@ import {
   normalizeRemotive,
   normalizeHimalayas,
   normalizeWeWorkRemotely,
+  normalizeSmartRecruiters,
+  normalizeWorkable,
+  normalizeRecruitee,
+  normalizeAmazon,
+  normText,
+  userGeo,
   selectCompanies,
   wwrFeedFor,
 } from "./logic.js";
@@ -33,8 +39,23 @@ export interface NormalizedJob {
   salary?: string;
 }
 
+export type Ats = "greenhouse" | "lever" | "ashby" | "smartrecruiters" | "workable" | "recruitee" | "careersite";
+
+/**
+ * Companies whose careers site is their own (not a shared job-board product) but offers a public search.
+ * Used only when the user names one of these companies as a target. Add an adapter per site.
+ */
+const CAREER_SITES: { adapter: "amazon.jobs"; names: string[] }[] = [{ adapter: "amazon.jobs", names: ["amazon", "aws", "amazon web services", "amazon india", "amazon development centre"] }];
+
+export function careerSiteFor(name: string): string | undefined {
+  const n = normText(name);
+  return CAREER_SITES.find((c) => c.names.includes(n))?.adapter;
+}
+
+const ISO3: Record<string, string> = { india: "IND", us: "USA", canada: "CAN", uk: "GBR", germany: "DEU", france: "FRA", spain: "ESP", netherlands: "NLD", ireland: "IRL", poland: "POL", singapore: "SGP", australia: "AUS", japan: "JPN", uae: "ARE", brazil: "BRA", mexico: "MEX", israel: "ISR" };
+
 export interface SourceRequest {
-  source: "greenhouse" | "lever" | "ashby" | "remotive" | "remoteok" | "himalayas" | "weworkremotely" | "adzuna" | "jooble";
+  source: "greenhouse" | "lever" | "ashby" | "smartrecruiters" | "workable" | "recruitee" | "amazon.jobs" | "remotive" | "remoteok" | "himalayas" | "weworkremotely" | "adzuna" | "jooble";
   company?: string;
   url: string;
   method: "GET" | "POST";
@@ -50,14 +71,69 @@ export interface SourceKeys {
   himalayasKey?: string;
 }
 
-export function planRequests(prefs: Preferences, plan: { keywords: string[]; locations: string[]; adzunaCountry?: string }, keys: SourceKeys, maxCompanies = 40): SourceRequest[] {
+export interface TargetBoards { name: string; boards: { ats: Ats; token: string }[] }
+
+function boardRequest(name: string, ats: Ats, token: string): SourceRequest | null {
+  const t = encodeURIComponent(token);
+  switch (ats) {
+    case "greenhouse": return { source: "greenhouse", company: name, method: "GET", url: `https://boards-api.greenhouse.io/v1/boards/${t}/jobs?content=true` };
+    case "lever": return { source: "lever", company: name, method: "GET", url: `https://api.lever.co/v0/postings/${t}?mode=json` };
+    case "ashby": return { source: "ashby", company: name, method: "GET", url: `https://api.ashbyhq.com/posting-api/job-board/${t}?includeCompensation=true` };
+    case "smartrecruiters": return { source: "smartrecruiters", company: name, method: "GET", url: `https://api.smartrecruiters.com/v1/companies/${t}/postings?limit=100` };
+    case "workable": return { source: "workable", company: name, method: "GET", url: `https://apply.workable.com/api/v1/widget/accounts/${t}?details=true` };
+    case "recruitee": return { source: "recruitee", company: name, method: "GET", url: `https://${t}.recruitee.com/api/offers/` };
+    default: return null;
+  }
+}
+
+/** Requests for the user's own career sites (e.g. amazon.jobs): one per keyword and location, newest first. */
+function careerSiteRequests(adapter: string, prefs: Preferences, keywords: string[]): SourceRequest[] {
+  if (adapter !== "amazon.jobs") return [];
+  const enc = encodeURIComponent;
+  const geo = userGeo(prefs) as { cities: string[]; countries: string[] };
+  const country = geo.countries.map((c) => ISO3[c]).find(Boolean);
+  const places = prefs.locations.length ? prefs.locations.slice(0, 2) : [""];
+  const out: SourceRequest[] = [];
+  for (const k of keywords.slice(0, 2))
+    for (const l of places)
+      out.push({
+        source: "amazon.jobs",
+        company: "Amazon",
+        method: "GET",
+        url: `https://www.amazon.jobs/en/search.json?base_query=${enc(k)}&loc_query=${enc(l)}${country ? `&country=${country}` : ""}&result_limit=100&sort=recent`,
+      });
+  // Country-wide too, since a city query can miss nearby offices (Noida vs Gurugram).
+  if (country) for (const k of keywords.slice(0, 2)) out.push({ source: "amazon.jobs", company: "Amazon", method: "GET", url: `https://www.amazon.jobs/en/search.json?base_query=${enc(k)}&country=${country}&result_limit=100&sort=recent` });
+  return out;
+}
+
+export function planRequests(
+  prefs: Preferences,
+  plan: { keywords: string[]; locations: string[]; adzunaCountry?: string },
+  keys: SourceKeys,
+  maxCompanies = 40,
+  targets: TargetBoards[] = [],
+): SourceRequest[] {
   const enc = encodeURIComponent;
   const keywords = plan.keywords.slice(0, 3);
   const locations = (plan.locations.length ? plan.locations : prefs.locations).slice(0, 2);
   const country = /^[a-z]{2}$/.test(plan.adzunaCountry ?? "") ? plan.adzunaCountry! : "in";
   const out: SourceRequest[] = [];
+  // The user's target companies first, wherever they post jobs.
+  const seen = new Set<string>();
+  for (const t of targets) {
+    for (const b of t.boards) {
+      if (b.ats === "careersite") out.push(...careerSiteRequests(b.token, prefs, keywords));
+      else {
+        const r = boardRequest(t.name, b.ats, b.token);
+        if (r && !seen.has(r.url)) out.push(r);
+        if (r) seen.add(r.url);
+      }
+    }
+  }
   for (const c of selectCompanies(registry, prefs, maxCompanies) as { name: string; ats: string; token: string }[]) {
     const token = enc(c.token);
+    if (targets.some((t) => t.boards.some((b) => b.ats === c.ats && b.token === c.token))) continue;
     if (c.ats === "greenhouse") out.push({ source: "greenhouse", company: c.name, method: "GET", url: `https://boards-api.greenhouse.io/v1/boards/${token}/jobs?content=true` });
     else if (c.ats === "lever") out.push({ source: "lever", company: c.name, method: "GET", url: `https://api.lever.co/v0/postings/${token}?mode=json` });
     else if (c.ats === "ashby") out.push({ source: "ashby", company: c.name, method: "GET", url: `https://api.ashbyhq.com/posting-api/job-board/${token}?includeCompensation=true` });
@@ -94,6 +170,10 @@ export function normalizeBody(req: SourceRequest, body: unknown): NormalizedJob[
     greenhouse: () => normalizeGreenhouse(body, c),
     lever: () => normalizeLever(body, c),
     ashby: () => normalizeAshby(body, c),
+    smartrecruiters: () => normalizeSmartRecruiters(body, c),
+    workable: () => normalizeWorkable(body, c),
+    recruitee: () => normalizeRecruitee(body, c),
+    "amazon.jobs": () => normalizeAmazon(body),
     remotive: () => normalizeRemotive(body),
     remoteok: () => normalizeRemoteOK(body),
     himalayas: () => normalizeHimalayas(body),

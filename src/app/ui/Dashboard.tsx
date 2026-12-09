@@ -1,13 +1,33 @@
 "use client";
 
 import * as React from "react";
-import {
-  Body1, Button, Caption1, Card, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, DialogTrigger,
-  makeStyles, MessageBar, MessageBarBody, Spinner, Tab, TabList, Title2, Toast, ToastTitle, tokens, useToastController,
-} from "@fluentui/react-components";
-import {
-  HomeRegular, BriefcaseRegular, FilterRegular, PersonRegular, PuzzlePieceRegular, ShieldLockRegular, ArrowSyncRegular,
-} from "@fluentui/react-icons";
+import Alert from "@mui/material/Alert";
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import Card from "@mui/material/Card";
+import CardContent from "@mui/material/CardContent";
+import CircularProgress from "@mui/material/CircularProgress";
+import Dialog from "@mui/material/Dialog";
+import DialogActions from "@mui/material/DialogActions";
+import DialogContent from "@mui/material/DialogContent";
+import DialogContentText from "@mui/material/DialogContentText";
+import DialogTitle from "@mui/material/DialogTitle";
+import Drawer from "@mui/material/Drawer";
+import IconButton from "@mui/material/IconButton";
+import List from "@mui/material/List";
+import ListItemButton from "@mui/material/ListItemButton";
+import ListItemIcon from "@mui/material/ListItemIcon";
+import ListItemText from "@mui/material/ListItemText";
+import Typography from "@mui/material/Typography";
+import useMediaQuery from "@mui/material/useMediaQuery";
+import { useTheme } from "@mui/material/styles";
+import MenuOutlined from "@mui/icons-material/MenuOutlined";
+import HomeOutlined from "@mui/icons-material/HomeOutlined";
+import WorkOutlineOutlined from "@mui/icons-material/WorkOutlineOutlined";
+import FilterAltOutlined from "@mui/icons-material/FilterAltOutlined";
+import PersonOutlineOutlined from "@mui/icons-material/PersonOutlineOutlined";
+import ExtensionOutlined from "@mui/icons-material/ExtensionOutlined";
+import ShieldOutlined from "@mui/icons-material/ShieldOutlined";
 import { Header, UserMenu } from "./Shell";
 import { ExtensionPage, ProfileTab } from "./ProfileTab";
 import { JobsTab, type JobScope } from "./JobsTab";
@@ -15,58 +35,40 @@ import { Overview } from "./Overview";
 import { FiltersPage, useFilterActions } from "./FiltersPage";
 import { useSearchRunner } from "./common";
 import { api } from "./api";
-import { TOASTER_ID } from "../providers";
+import { useNotify } from "../providers";
 import type { Me } from "./types";
 
 type Page = "overview" | "jobs" | "filters" | "profile" | "extension" | "settings";
 
-const NAV: { value: Page; label: string; icon: React.ReactElement }[] = [
-  { value: "overview", label: "Overview", icon: <HomeRegular /> },
-  { value: "jobs", label: "Jobs", icon: <BriefcaseRegular /> },
-  { value: "filters", label: "Search filters", icon: <FilterRegular /> },
-  { value: "profile", label: "Resume & profile", icon: <PersonRegular /> },
-  { value: "extension", label: "Autofill extension", icon: <PuzzlePieceRegular /> },
-  { value: "settings", label: "Privacy & account", icon: <ShieldLockRegular /> },
+const NAV: { value: Page; label: string; Icon: typeof HomeOutlined }[] = [
+  { value: "overview", label: "Home", Icon: HomeOutlined },
+  { value: "jobs", label: "Jobs", Icon: WorkOutlineOutlined },
+  { value: "filters", label: "Search filters", Icon: FilterAltOutlined },
+  { value: "profile", label: "Resume & profile", Icon: PersonOutlineOutlined },
+  { value: "extension", label: "Autofill extension", Icon: ExtensionOutlined },
+  { value: "settings", label: "Privacy & account", Icon: ShieldOutlined },
 ];
 
-const useStyles = makeStyles({
-  page: { backgroundColor: tokens.colorNeutralBackground2, minHeight: "100vh" },
-  layout: { display: "grid", gridTemplateColumns: "232px minmax(0, 1fr)", minHeight: "calc(100vh - 56px)", "@media (max-width: 900px)": { gridTemplateColumns: "1fr" } },
-  side: {
-    backgroundColor: tokens.colorNeutralBackground1,
-    borderRight: `1px solid ${tokens.colorNeutralStroke2}`,
-    padding: `${tokens.spacingVerticalL} ${tokens.spacingHorizontalS}`,
-    "@media (max-width: 900px)": { borderRight: "none", borderBottom: `1px solid ${tokens.colorNeutralStroke2}`, padding: tokens.spacingHorizontalS, overflowX: "auto" },
-  },
-  navWide: { "@media (max-width: 900px)": { display: "none" } },
-  navNarrow: { display: "none", "@media (max-width: 900px)": { display: "flex" } },
-  main: { padding: `${tokens.spacingVerticalXXL} ${tokens.spacingHorizontalXXL}`, maxWidth: "1280px", width: "100%", boxSizing: "border-box", "@media (max-width: 600px)": { padding: tokens.spacingHorizontalL } },
-  head: { display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: tokens.spacingHorizontalM, marginBottom: tokens.spacingVerticalXL },
-  card: { padding: tokens.spacingHorizontalXL, display: "flex", flexDirection: "column", gap: tokens.spacingVerticalM, maxWidth: "640px" },
-});
-
 const SUBTITLE: Record<Page, string> = {
-  overview: "Your filters, their latest runs and where every job stands.",
-  jobs: "Review matches by filter and run, then approve the ones to apply to.",
-  filters: "Each filter is a saved search with its own job list.",
-  profile: "Your resume and the details the autofill extension uses.",
-  extension: "Fill Greenhouse, Lever and Ashby application forms in one click.",
+  overview: "Your filters and how their latest runs went.",
+  jobs: "Pick a filter, then review its jobs run by run.",
+  filters: "Each filter is one kind of job you want. Only jobs that fit it are kept.",
+  profile: "Your resume and the details the extension fills in.",
+  extension: "Fill Greenhouse, Lever and Ashby forms in one click.",
   settings: "How your data is protected, and how to delete it.",
 };
 
+const DRAWER = 280;
+
 export function Dashboard() {
-  const s = useStyles();
+  const t = useTheme();
+  const wide = useMediaQuery(t.breakpoints.up("md"));
+  const notify = useNotify();
   const [me, setMe] = React.useState<Me | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [page, setPage] = React.useState<Page>("overview");
+  const [mobileNav, setMobileNav] = React.useState(false);
   const [scope, setScope] = React.useState<JobScope>({ status: "new" });
-  const { dispatchToast } = useToastController(TOASTER_ID);
-
-  const notify = React.useCallback(
-    (message: string, intent: "success" | "error" = "success") =>
-      dispatchToast(<Toast><ToastTitle>{message}</ToastTitle></Toast>, { intent, timeout: intent === "error" ? 8000 : 4000 }),
-    [dispatchToast],
-  );
 
   const reload = React.useCallback(async () => {
     try {
@@ -76,46 +78,62 @@ export function Dashboard() {
       setError(e instanceof Error ? e.message : "Could not load your dashboard");
     }
   }, []);
-
   React.useEffect(() => void reload(), [reload]);
 
   const view = useSearchRunner(me?.searches ?? [], reload, notify);
   const emptyMe: Me = { profile: { name: "", email: "" }, resume: null, filters: [], searches: [], stats: {}, ai: true };
   const actions = useFilterActions(me ?? emptyMe, reload, notify);
 
-  const goJobs = React.useCallback((o: { filterId?: string; searchId?: string; status?: string }) => {
-    setScope({ filterId: o.filterId, searchId: o.searchId, status: o.status ?? "new" });
+  const go = (p: Page) => {
+    setPage(p);
+    setMobileNav(false);
+    window.scrollTo({ top: 0 });
+  };
+  const goJobs = React.useCallback((o: { filterId?: string; status?: string }) => {
+    setScope({ filterId: o.filterId, status: o.status ?? "new" });
     setPage("jobs");
+    window.scrollTo({ top: 0 });
   }, []);
 
-  const nav = (vertical: boolean) => (
-    <TabList vertical={vertical} selectedValue={page} onTabSelect={(_, d) => setPage(d.value as Page)} size={vertical ? "large" : "medium"} aria-label="Sections">
-      {NAV.map((n) => <Tab key={n.value} value={n.value} icon={n.icon}>{n.label}</Tab>)}
-    </TabList>
+  const nav = (
+    <Box sx={{ p: 1.5 }}>
+      <List disablePadding sx={{ display: "grid", gap: 0.5 }}>
+        {NAV.map(({ value, label, Icon }) => (
+          <ListItemButton key={value} selected={page === value} onClick={() => go(value)} aria-current={page === value ? "page" : undefined}>
+            <ListItemIcon sx={{ minWidth: 40, color: "inherit" }}><Icon /></ListItemIcon>
+            <ListItemText primary={label} slotProps={{ primary: { variant: "subtitle2" } }} />
+            {value === "jobs" && me && Object.values(me.stats).reduce((a, s) => a + (s.new ?? 0), 0) > 0 && (
+              <Typography variant="caption" sx={{ fontWeight: 500 }}>{Object.values(me.stats).reduce((a, s) => a + (s.new ?? 0), 0)}</Typography>
+            )}
+          </ListItemButton>
+        ))}
+      </List>
+    </Box>
   );
 
   const title = page === "overview" && me ? `Hi ${me.profile.name.split(" ")[0] || "there"}` : NAV.find((n) => n.value === page)!.label;
 
   return (
-    <div className={s.page}>
-      <Header actions={me && <UserMenu name={me.profile.name} email={me.profile.email} onSettings={() => setPage("settings")} />} />
-      <div className={s.layout}>
-        <aside className={s.side}>
-          <div className={s.navWide}>{nav(true)}</div>
-          <div className={s.navNarrow}>{nav(false)}</div>
-        </aside>
-        <main className={s.main}>
-          {error && <MessageBar intent="error" style={{ marginBottom: 16 }}><MessageBarBody>{error}</MessageBarBody></MessageBar>}
-          {!me ? <Spinner label="Loading…" /> : (
+    <Box sx={{ minHeight: "100vh", bgcolor: "background.default" }}>
+      <Header
+        leading={!wide && <IconButton aria-label="Open navigation" onClick={() => setMobileNav(true)} edge="start"><MenuOutlined /></IconButton>}
+        actions={me && <UserMenu name={me.profile.name} email={me.profile.email} onSettings={() => go("settings")} />}
+      />
+      <Box sx={{ display: "flex" }}>
+        {wide ? (
+          <Box component="nav" sx={{ width: DRAWER, flexShrink: 0, position: "sticky", top: 64, alignSelf: "flex-start", height: "calc(100vh - 64px)", overflowY: "auto" }}>{nav}</Box>
+        ) : (
+          <Drawer open={mobileNav} onClose={() => setMobileNav(false)} slotProps={{ paper: { sx: { width: DRAWER, borderRadius: "0 16px 16px 0" } } }}>{nav}</Drawer>
+        )}
+        <Box component="main" sx={{ flex: 1, minWidth: 0, px: { xs: 2, md: 4 }, py: { xs: 3, md: 4 }, maxWidth: 1240 }}>
+          {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+          {!me ? <Box sx={{ py: 8, textAlign: "center" }}><CircularProgress /></Box> : (
             <>
-              <div className={s.head}>
-                <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                  <Title2 as="h1" style={{ margin: 0 }}>{title}</Title2>
-                  <Body1 as="p" style={{ margin: 0 }}>{SUBTITLE[page]}</Body1>
-                </div>
-                {page === "jobs" && <Button appearance="subtle" icon={<ArrowSyncRegular />} onClick={() => reload()}>Refresh</Button>}
-              </div>
-              {page === "overview" && <Overview me={me} view={view} actions={actions} goJobs={goJobs} goPage={setPage} />}
+              <Box sx={{ mb: 3 }}>
+                <Typography variant="h3" component="h1">{title}</Typography>
+                <Typography variant="body1" color="text.secondary">{SUBTITLE[page]}</Typography>
+              </Box>
+              {page === "overview" && <Overview me={me} view={view} actions={actions} goJobs={goJobs} goPage={go} />}
               {page === "jobs" && <JobsTab me={me} scope={scope} setScope={setScope} notify={notify} onChanged={() => void reload()} />}
               {page === "filters" && <FiltersPage me={me} view={view} actions={actions} onViewJobs={(filterId) => goJobs({ filterId })} />}
               {page === "profile" && <ProfileTab me={me} reload={reload} notify={notify} />}
@@ -124,52 +142,48 @@ export function Dashboard() {
               {actions.dialogs}
             </>
           )}
-        </main>
-      </div>
-    </div>
+        </Box>
+      </Box>
+    </Box>
   );
 }
 
 function SettingsTab({ email, notify }: { email: string; notify: (m: string, i?: "success" | "error") => void }) {
-  const s = useStyles();
+  const [open, setOpen] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   return (
-    <Card className={s.card}>
-      <Body1>Signed in as <strong>{email}</strong>.</Body1>
-      <Body1>
-        Your resume, name, email and tailored resumes are encrypted with AES-256-GCM before they are stored. Job searches send only your
-        filter settings and resume facts to the matching engine, never your email.
-      </Body1>
-      <Caption1>Deleting your account permanently removes your resume, filters, jobs, and activity history.</Caption1>
-      <Dialog>
-        <DialogTrigger disableButtonEnhancement>
-          <Button appearance="primary" style={{ alignSelf: "flex-start", background: tokens.colorPaletteRedBackground3 }}>Delete my account and data</Button>
-        </DialogTrigger>
-        <DialogSurface>
-          <DialogBody>
-            <DialogTitle>Delete everything?</DialogTitle>
-            <DialogContent>This can&apos;t be undone.</DialogContent>
-            <DialogActions>
-              <DialogTrigger disableButtonEnhancement><Button>Cancel</Button></DialogTrigger>
-              <Button
-                appearance="primary"
-                disabled={busy}
-                onClick={async () => {
-                  setBusy(true);
-                  try {
-                    await api("/api/me", { method: "DELETE" });
-                    window.location.href = "/";
-                  } catch (e) {
-                    notify(e instanceof Error ? e.message : "Delete failed", "error");
-                    setBusy(false);
-                  }
-                }}
-              >
-                Delete permanently
-              </Button>
-            </DialogActions>
-          </DialogBody>
-        </DialogSurface>
+    <Card sx={{ maxWidth: 680 }}>
+      <CardContent sx={{ p: 3, display: "grid", gap: 2 }}>
+        <Typography variant="body1">Signed in as <strong>{email}</strong>.</Typography>
+        <Typography variant="body2" color="text.secondary">
+          Your resume, name, email and tailored resumes are encrypted with AES-256-GCM before they are stored. Job searches use only your filter settings
+          and resume lines, never your email.
+        </Typography>
+        <Typography variant="body2" color="text.secondary">Deleting your account permanently removes your resume, filters, jobs and activity history.</Typography>
+        <Box><Button variant="outlined" color="error" onClick={() => setOpen(true)}>Delete my account and data</Button></Box>
+      </CardContent>
+      <Dialog open={open} onClose={() => setOpen(false)} maxWidth="xs">
+        <DialogTitle>Delete everything?</DialogTitle>
+        <DialogContent><DialogContentText>This can&apos;t be undone.</DialogContentText></DialogContent>
+        <DialogActions>
+          <Button onClick={() => setOpen(false)}>Cancel</Button>
+          <Button
+            color="error"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                await api("/api/me", { method: "DELETE" });
+                window.location.href = "/";
+              } catch (e) {
+                notify(e instanceof Error ? e.message : "Delete failed", "error");
+                setBusy(false);
+              }
+            }}
+          >
+            Delete permanently
+          </Button>
+        </DialogActions>
       </Dialog>
     </Card>
   );

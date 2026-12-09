@@ -1,37 +1,31 @@
 "use client";
 
 import * as React from "react";
-import { useServerInsertedHTML } from "next/navigation";
-import {
-  createDOMRenderer,
-  renderToStyleElements,
-  RendererProvider,
-  SSRProvider,
-  FluentProvider,
-  webLightTheme,
-  webDarkTheme,
-  Toaster,
-} from "@fluentui/react-components";
+import { AppRouterCacheProvider } from "@mui/material-nextjs/v16-appRouter";
+import { ThemeProvider } from "@mui/material/styles";
+import CssBaseline from "@mui/material/CssBaseline";
+import Snackbar from "@mui/material/Snackbar";
+import Alert from "@mui/material/Alert";
+import { makeTheme } from "./ui/theme";
 
-export const TOASTER_ID = "jobpilot-toaster";
 const THEME_KEY = "jobpilot-theme";
-
 type Mode = "light" | "dark";
+type Intent = "success" | "error";
+
 const ThemeContext = React.createContext<{ mode: Mode; toggle: () => void }>({ mode: "light", toggle: () => undefined });
 export const useThemeMode = () => React.useContext(ThemeContext);
+const NotifyContext = React.createContext<(message: string, intent?: Intent) => void>(() => undefined);
+/** Shows a Material snackbar. */
+export const useNotify = () => React.useContext(NotifyContext);
 
-/** Fluent 2 (React v9) + Griffel SSR wiring for the Next.js App Router, with a remembered light/dark choice. */
+/** Material Design 3 theme (MUI + Emotion SSR for the App Router), remembered light/dark choice, and snackbars. */
 export function Providers({ children }: { children: React.ReactNode }) {
-  const [renderer] = React.useState(() => createDOMRenderer());
-  const didInsert = React.useRef(false);
   const [mode, setMode] = React.useState<Mode>("light");
+  const [toast, setToast] = React.useState<{ key: number; message: string; intent: Intent } | null>(null);
 
   React.useEffect(() => {
     const saved = window.localStorage.getItem(THEME_KEY);
-    if (saved === "light" || saved === "dark") {
-      setMode(saved);
-      return;
-    }
+    if (saved === "light" || saved === "dark") return setMode(saved);
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
     setMode(mq.matches ? "dark" : "light");
     const on = (e: MediaQueryListEvent) => !window.localStorage.getItem(THEME_KEY) && setMode(e.matches ? "dark" : "light");
@@ -39,11 +33,8 @@ export function Providers({ children }: { children: React.ReactNode }) {
     return () => mq.removeEventListener("change", on);
   }, []);
 
-  React.useEffect(() => {
-    document.documentElement.style.colorScheme = mode;
-  }, [mode]);
-
-  const value = React.useMemo(
+  const theme = React.useMemo(() => makeTheme(mode), [mode]);
+  const themeCtx = React.useMemo(
     () => ({
       mode,
       toggle: () =>
@@ -55,23 +46,29 @@ export function Providers({ children }: { children: React.ReactNode }) {
     }),
     [mode],
   );
-
-  useServerInsertedHTML(() => {
-    if (didInsert.current) return null;
-    didInsert.current = true;
-    return <>{renderToStyleElements(renderer)}</>;
-  });
+  const notify = React.useCallback((message: string, intent: Intent = "success") => setToast({ key: Date.now(), message, intent }), []);
 
   return (
-    <RendererProvider renderer={renderer}>
-      <SSRProvider>
-        <ThemeContext.Provider value={value}>
-          <FluentProvider theme={mode === "dark" ? webDarkTheme : webLightTheme} style={{ minHeight: "100vh" }}>
+    <AppRouterCacheProvider options={{ key: "mui" }}>
+      <ThemeContext.Provider value={themeCtx}>
+        <NotifyContext.Provider value={notify}>
+          <ThemeProvider theme={theme}>
+            <CssBaseline />
             {children}
-            <Toaster toasterId={TOASTER_ID} position="bottom-end" />
-          </FluentProvider>
-        </ThemeContext.Provider>
-      </SSRProvider>
-    </RendererProvider>
+            <Snackbar
+              key={toast?.key}
+              open={Boolean(toast)}
+              autoHideDuration={toast?.intent === "error" ? 8000 : 4000}
+              onClose={(_, reason) => reason !== "clickaway" && setToast(null)}
+              anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
+            >
+              <Alert onClose={() => setToast(null)} severity={toast?.intent ?? "success"} variant="filled" sx={{ alignItems: "center" }}>
+                {toast?.message}
+              </Alert>
+            </Snackbar>
+          </ThemeProvider>
+        </NotifyContext.Provider>
+      </ThemeContext.Provider>
+    </AppRouterCacheProvider>
   );
 }

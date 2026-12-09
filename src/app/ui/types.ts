@@ -17,7 +17,9 @@ export interface Search {
   id: string; filterId?: string; filterName?: string; trigger?: string;
   status: "queued" | "running" | "completed" | "failed"; stage?: SearchStage; createdAt: string; finishedAt?: string;
   stats: Record<string, number>; error?: string; nextRunAt?: string;
+  targets?: { name: string; via: string; found: boolean }[];
 }
+export interface RunGroup extends Search { count: number; best: number }
 export interface Me {
   profile: { name: string; email: string };
   resume: ResumeMeta | null;
